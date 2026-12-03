@@ -7,7 +7,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 const host = document.getElementById('hero3d');
 const canvas = document.getElementById('ice3d');
-if (host && canvas) start();
 
 function start() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,10 +47,8 @@ function start() {
   );
   backdrop.position.z = -3;
   scene.add(backdrop);
-  paintBackdrop(backdropTex, null);
-  const marble = new Image();
-  marble.onload = () => paintBackdrop(backdropTex, marble);
-  marble.src = 'assets/img/marble-bg.webp';
+  let tint = TINTS[document.body.dataset.tint] || TINTS.hielo;
+  paintBackdrop(backdropTex, tint.glow);
 
   // ---------- Materiales ----------
   const ice = new THREE.MeshPhysicalMaterial({
@@ -148,6 +145,30 @@ function start() {
     world.add(m);
   }
 
+  // ---------- Acabado elegido en la portada (hielo, agua, aurora) ----------
+  // Cambia poco a poco el color que tiñe el cristal, el agua y la luz de contra.
+  const from = { ice: new THREE.Color(), water: new THREE.Color(), rim: new THREE.Color() };
+  let blend = 1;
+  function applyTint(k) {
+    blend = Math.min(1, k);
+    ice.attenuationColor.copy(from.ice).lerp(tint.ice, blend);
+    frost.attenuationColor.copy(ice.attenuationColor);
+    glassRing.attenuationColor.copy(ice.attenuationColor);
+    water.attenuationColor.copy(from.water).lerp(tint.water, blend);
+    rim.color.copy(from.rim).lerp(tint.rim, blend);
+  }
+  from.ice.copy(tint.ice); from.water.copy(tint.water); from.rim.copy(tint.rim);
+  applyTint(1);
+  addEventListener('nova:tint', e => {
+    const next = TINTS[e.detail];
+    if (!next || next === tint) return;
+    from.ice.copy(ice.attenuationColor); from.water.copy(water.attenuationColor); from.rim.copy(rim.color);
+    tint = next;
+    blend = 0;
+    paintBackdrop(backdropTex, tint.glow);
+    if (calm || !running) { applyTint(1); render(); }
+  });
+
   // ---------- Interacción ----------
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   addEventListener('pointermove', e => {
@@ -176,6 +197,7 @@ function start() {
 
   function frame(dt) {
     t += dt;
+    if (blend < 1) applyTint(blend + dt * 1.5);
     pointer.x += (pointer.tx - pointer.x) * 0.05;
     pointer.y += (pointer.ty - pointer.y) * 0.05;
     const scroll = Math.min(scrollY, 1200) / 1200;
@@ -252,32 +274,37 @@ function studio() {
   return s;
 }
 
-// Pinta el fondo que se refracta: mármol claro como el de la página.
-function paintBackdrop(tex, img) {
+// Tonos de cada acabado: absorción del hielo, del agua, luz de contra y brillo del fondo.
+const TINTS = {
+  hielo: { ice: new THREE.Color('#d6eefb'), water: new THREE.Color('#bfe3f5'), rim: new THREE.Color('#bfe6ff'), glow: '143,220,255' },
+  agua: { ice: new THREE.Color('#bfe0ff'), water: new THREE.Color('#5fb0ff'), rim: new THREE.Color('#6fb8ff'), glow: '74,168,255' },
+  aurora: { ice: new THREE.Color('#e4dcff'), water: new THREE.Color('#c4b0ff'), rim: new THREE.Color('#c9b4ff'), glow: '185,160,255' }
+};
+
+// Pinta el fondo que se refracta: estudio oscuro (el de la página) con un halo de luz
+// y vetas brillantes; la refracción del hielo las curva y así se lee el volumen.
+function paintBackdrop(tex, glow) {
   const c = tex.image;
   c.width = c.height = 1024;
   const g = c.getContext('2d');
-  g.fillStyle = '#f2f1ed';
+  g.fillStyle = '#050608';
   g.fillRect(0, 0, 1024, 1024);
-  if (img) {
-    g.globalAlpha = 0.4;
-    g.drawImage(img, -200, -80, 1424, 1068);
-    g.globalAlpha = 1;
-  }
-  // Vetas suaves para que la refracción tenga algo que deformar.
-  g.strokeStyle = 'rgba(40,42,48,.1)';
-  g.lineWidth = 3;
+  const rg = g.createRadialGradient(512, 512, 40, 512, 512, 560);
+  rg.addColorStop(0, `rgba(${glow},.55)`);
+  rg.addColorStop(0.45, `rgba(${glow},.16)`);
+  rg.addColorStop(1, 'rgba(5,6,8,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 1024, 1024);
+  g.lineWidth = 2.5;
   for (let i = 0; i < 9; i++) {
+    g.strokeStyle = `rgba(${i % 3 ? '255,255,255' : glow},${i % 2 ? 0.12 : 0.22})`;
     g.beginPath();
     const y = 60 + i * 115;
     g.moveTo(-20, y);
     g.bezierCurveTo(300, y - 90, 640, y + 120, 1044, y - 30);
     g.stroke();
   }
-  const rg = g.createRadialGradient(512, 512, 60, 512, 512, 620);
-  rg.addColorStop(0, 'rgba(255,255,255,.7)');
-  rg.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = rg;
-  g.fillRect(0, 0, 1024, 1024);
   tex.needsUpdate = true;
 }
+
+if (host && canvas) start();

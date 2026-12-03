@@ -8,8 +8,9 @@ Web estática de NOVA VISUAL, publicada con GitHub Pages en https://novavisual.e
 index.html        Página principal (solo contenido HTML)
 gracias.html      Página tras enviar el formulario
 css/styles.css    Todos los estilos
-js/main.js        Galería de proyectos, inclinación de la escena con el ratón y formulario
-js/hero3d.js      Escena 3D de la portada (WebGL): logo en una lente de hielo, aros de cristal, cubitos y gotas
+js/main.js        Menú móvil, acabados (hielo/agua/aurora), cifras animadas, galería y formulario
+js/hero3d.js      Escena 3D de la portada (WebGL): logo en una lente de hielo, aros de cristal, cubitos y gotas;
+                  cambia de tono al elegir un acabado (evento `nova:tint`)
 assets/img/       Imágenes (logo, fondo de mármol y fotos de proyectos)
 CNAME             Dominio personalizado (novavisual.es)
 .nojekyll         Indica a GitHub Pages que sirva los archivos tal cual

@@ -90,6 +90,74 @@
     })();
   }
 
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Menú en móvil ----------
+  var menuBtn = document.querySelector('.menu-btn');
+  var menu = document.getElementById('mobile-menu');
+  function setMenu(open) {
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+    menu.hidden = !open;
+  }
+  if (menuBtn && menu) {
+    menuBtn.addEventListener('click', function () { setMenu(menu.hidden); });
+    menu.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+    window.addEventListener('resize', function () { if (window.innerWidth > 900) setMenu(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { setMenu(false); menuBtn.focus(); } });
+  }
+
+  // ---------- Acabado de la escena: hielo, agua o aurora ----------
+  // Cambia el color de brillo de toda la página (--glow) y avisa a la escena 3D.
+  var finish = document.querySelectorAll('.finish [data-tint]');
+  finish.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var tint = b.getAttribute('data-tint');
+      finish.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      document.body.setAttribute('data-tint', tint);
+      window.dispatchEvent(new CustomEvent('nova:tint', { detail: tint }));
+    });
+  });
+
+  // ---------- Cifras que cuentan al aparecer ----------
+  var nums = document.querySelectorAll('.num[data-to]');
+  function countUp(el) {
+    var to = Number(el.getAttribute('data-to')) || 0;
+    if (calm || to === 0) { el.textContent = to; return; }
+    var t0 = null, dur = 900 + to * 90;
+    (function step(now) {
+      if (t0 === null) t0 = now;
+      var k = Math.min(1, (now - t0) / dur);
+      el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    })(performance.now());
+  }
+  if ('IntersectionObserver' in window) {
+    nums.forEach(function (el) { el.textContent = '0'; });
+    var numIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { countUp(en.target); numIO.unobserve(en.target); }
+      });
+    }, { threshold: 0.6 });
+    nums.forEach(function (el) { numIO.observe(el); });
+  }
+
+  // ---------- La palabra gigante se queda atrás al hacer scroll ----------
+  var giant = document.getElementById('giant');
+  if (giant && !calm) {
+    var ticking = false;
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        var y = Math.min(window.scrollY, 900);
+        giant.style.transform = 'translate3d(0,' + (y * 0.35) + 'px,0) scale(' + (1 + y / 4000) + ')';
+        giant.style.opacity = String(1 - y / 1100);
+        ticking = false;
+      });
+    }, { passive: true });
+  }
+
   // ---------- Formulario: evita envíos dobles ----------
   var form = document.getElementById('contactForm');
   if (form) form.addEventListener('submit', function () {
