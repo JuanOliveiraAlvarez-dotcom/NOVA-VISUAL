@@ -11,6 +11,9 @@ const mq = q => window.matchMedia(q);
 const reduced = mq('(prefers-reduced-motion: reduce)').matches;
 const fine = mq('(hover: hover) and (pointer: fine)').matches;
 const root = document.documentElement;
+// Las animaciones de entrada solo se activan si este archivo se ha cargado bien:
+// si fallara, todo el contenido queda visible.
+root.classList.add('js-ready');
 let vw = innerWidth, vh = innerHeight;
 
 /* ------------------------------------------------------------------ */
@@ -187,7 +190,7 @@ async function startScene() {
   const quality = (mobile || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js');
+    const mod = await import('./hero3d.js?v=20261204b');
     nova = mod.createNova({ canvas, quality, reduced });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');

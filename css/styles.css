@@ -396,18 +396,18 @@ section{position:relative}
    Animaciones de entrada (solo con JS y sin «reducir movimiento»)
    ===================================================================== */
 @media (prefers-reduced-motion:no-preference){
-  .js [data-reveal]{opacity:0;transform:translateY(28px);transition:opacity 1.1s var(--ease),transform 1.3s var(--ease);transition-delay:var(--d,0s)}
-  .js [data-reveal].is-in{opacity:1;transform:none}
-  .js [data-split] .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
-  .js [data-split] .wi{display:inline-block;transform:translateY(105%) rotate(4deg);transform-origin:0 100%;transition:transform 1.3s var(--ease);transition-delay:calc(var(--d,0s) + var(--wi)*55ms)}
-  .js [data-split].is-in .wi{transform:none}
-  .js .hero [data-reveal]{--d:.55s}
-  .js .hero .hero-side [data-reveal]:nth-child(2){--d:.68s}
-  .js .hero .hero-side [data-reveal]:nth-child(3){--d:.8s}
-  .js .project{opacity:0;transform:translateY(60px);transition:opacity 1.2s var(--ease),transform 1.4s var(--ease)}
-  .js .project.is-in{opacity:1;transform:none}
-  .js .case-gallery figure{opacity:0;transform:translateY(50px) scale(.98);transition:opacity 1s var(--ease),transform 1.2s var(--ease)}
-  .js .case-gallery figure.is-in{opacity:1;transform:none}
+  .js-ready [data-reveal]{opacity:0;transform:translateY(28px);transition:opacity 1.1s var(--ease),transform 1.3s var(--ease);transition-delay:var(--d,0s)}
+  .js-ready [data-reveal].is-in{opacity:1;transform:none}
+  .js-ready [data-split] .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+  .js-ready [data-split] .wi{display:inline-block;transform:translateY(105%) rotate(4deg);transform-origin:0 100%;transition:transform 1.3s var(--ease);transition-delay:calc(var(--d,0s) + var(--wi)*55ms)}
+  .js-ready [data-split].is-in .wi{transform:none}
+  .js-ready .hero [data-reveal]{--d:.55s}
+  .js-ready .hero .hero-side [data-reveal]:nth-child(2){--d:.68s}
+  .js-ready .hero .hero-side [data-reveal]:nth-child(3){--d:.8s}
+  .js-ready .project{opacity:0;transform:translateY(60px);transition:opacity 1.2s var(--ease),transform 1.4s var(--ease)}
+  .js-ready .project.is-in{opacity:1;transform:none}
+  .js-ready .case-gallery figure{opacity:0;transform:translateY(50px) scale(.98);transition:opacity 1s var(--ease),transform 1.2s var(--ease)}
+  .js-ready .case-gallery figure.is-in{opacity:1;transform:none}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}

@@ -14,7 +14,7 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Points,
   IcosahedronGeometry, TorusGeometry, PlaneGeometry, BufferGeometry, BufferAttribute,
   ShaderMaterial, CanvasTexture, Vector2, Vector3, Color, Quaternion, AdditiveBlending, NoColorSpace
-} from '../vendor/three.custom.min.js';
+} from '../vendor/three.custom.min.js?v=20261204b';
 
 const CAM_Z = 10, FOV = 30, PLANE_Z = -4.5;
 const TINTS = {
