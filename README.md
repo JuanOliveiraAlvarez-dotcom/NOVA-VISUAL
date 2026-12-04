@@ -5,25 +5,54 @@ Web estática de NOVA VISUAL, publicada con GitHub Pages en https://novavisual.e
 ## Estructura
 
 ```
-index.html        Página principal (solo contenido HTML)
-gracias.html      Página tras enviar el formulario
-css/styles.css    Todos los estilos
-js/main.js        Menú móvil, acabados (hielo/agua/aurora), cifras animadas, galería y formulario
-js/hero3d.js      Escena 3D de la portada (WebGL): logo en una lente de hielo, aros de cristal, cubitos y gotas;
-                  cambia de tono al elegir un acabado (evento `nova:tint`)
-assets/img/       Imágenes (logo, fondo de mármol y fotos de proyectos)
-CNAME             Dominio personalizado (novavisual.es)
-.nojekyll         Indica a GitHub Pages que sirva los archivos tal cual
+index.html            Página principal (solo contenido HTML)
+gracias.html          Página tras enviar el formulario (FormSubmit redirige aquí)
+privacidad.html       Política de privacidad (enlazada desde el formulario)
+404.html              Página de error con la identidad de la marca (GitHub Pages la usa sola)
+css/styles.css        Todos los estilos (portada, secciones, páginas secundarias)
+js/main.js            Interacciones: menú, scroll, cursor, botones magnéticos, proyectos, formulario
+js/hero3d.js          Escena WebGL de la portada: núcleo de cristal líquido + los tres aros NOVA
+vendor/three.custom.min.js  three.js 0.160.0 recortado a lo que usa la escena (licencia MIT incluida)
+assets/fonts/         Inter e Inter Tight (woff2, alojadas aquí: sin peticiones a Google)
+assets/img/           Logo, iconos, imagen para redes (og-image.jpg) y fotos de proyectos (1200 px + 640 px)
+tools/three-entry.js  Lista de piezas de three.js que entran en vendor/three.custom.min.js
+site.webmanifest, robots.txt, sitemap.xml
+CNAME                 Dominio personalizado (novavisual.es)
+.nojekyll             GitHub Pages sirve los archivos tal cual
 ```
 
-No hay paso de compilación. La única dependencia es three.js 0.160.0, que se carga desde jsdelivr (ver el `importmap` en `index.html`). Si no carga o el navegador no tiene WebGL, la portada muestra la versión en CSS del logo.
+No hay paso de compilación ni dependencias externas en tiempo de ejecución: todo se sirve desde el propio dominio.
 
-Hay que servir la carpeta con un servidor (GitHub Pages o uno local): abriendo `index.html` directamente desde el disco, el navegador bloquea los módulos de JavaScript y la escena 3D no aparece.
+Hay que abrir la web con un servidor (GitHub Pages o uno local, por ejemplo `python3 -m http.server`): abriendo `index.html` directamente desde el disco, el navegador bloquea los módulos de JavaScript y la escena 3D no aparece (se ve la versión estática).
+
+## Cómo funciona la portada 3D
+
+- Mientras carga, y en navegadores sin WebGL o con «ahorro de datos», se ve un póster estático (logo y palabra NOVA).
+- La escena se carga cuando el navegador queda libre (`requestIdleCallback`) y aparece con un fundido.
+- El cristal es un shader propio: refracción analítica contra el plano del fondo, aberración cromática, fresnel, reflejos de estudio e iridiscencia. No usa el modo «transmission» de three.js, que obliga a renderizar la escena dos veces.
+- Calidad adaptativa: en móviles y equipos modestos se usa menos geometría y menos resolución; si el equipo no llega a ~40 fps, la resolución interna baja sola.
+- Se detiene al salir de la portada/manifiesto, al cambiar de pestaña o con «reducir movimiento» (en ese caso se dibuja un único fotograma fijo).
+- Los botones Hielo / Agua / Aurora cambian el material de la escena y el color de acento de toda la web; la elección se recuerda en el navegador.
+
+### Regenerar three.js
+
+Si hace falta otra pieza de three.js, se añade a `tools/three-entry.js` y se regenera:
+
+```
+npm pack three@0.160.0 && tar xzf three-0.160.0.tgz && mkdir -p node_modules && mv package node_modules/three
+npx esbuild@0.28.2 tools/three-entry.js --bundle --format=esm --minify --legal-comments=eof --outfile=vendor/three.custom.min.js
+```
 
 ## Formulario
 
-Se envía con formsubmit.co a `novavisual.iaa@gmail.com` y redirige a `gracias.html`.
+Se envía con formsubmit.co a `novavisual.iaa@gmail.com` y redirige a `gracias.html`. Campos que llegan al correo: Nombre, Email, Empresa, Sector, Servicios (los que se marquen o el del botón «Solicitar este servicio»), Mensaje y Privacidad (aceptada). La validación se hace en el navegador, con mensajes en español.
+
+## Enlaces directos a proyectos
+
+`https://novavisual.es/#proyecto-brasa`, `#proyecto-iron` y `#proyecto-homes` abren directamente la vista del proyecto. El botón «atrás» del navegador la cierra.
 
 ## Publicar
 
 GitHub Pages publica la rama `main`. Hay que subir todos los archivos y carpetas de arriba, conservando su estructura.
+
+La versión anterior al rediseño se conserva en la rama `backup/main-2008dd8`.

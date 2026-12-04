@@ -1,310 +1,502 @@
-// NOVA VISUAL — escena 3D de la portada (WebGL con three.js).
-// El logo queda encapsulado en una lente de hielo, rodeado de aros de cristal
-// iridiscente, cubitos de hielo y gotas de agua. Todo se genera con código:
-// las únicas imágenes son el propio logo y el mármol del fondo, que se refractan.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// NOVA VISUAL — núcleo de cristal líquido (WebGL).
+//
+// Un único objeto 3D representa la marca: un núcleo líquido que respira,
+// rodeado por los tres aros del símbolo NOVA. Detrás, la palabra NOVA.
+// El cristal no usa los materiales «transmission» de three.js (que exigen
+// un segundo render de la escena): un shader propio calcula la refracción
+// contra el plano del fondo de forma analítica, con aberración cromática,
+// reflejos de estudio, fresnel e iridiscencia de película fina. Así es
+// barato incluso en móviles.
+//
+// API: createNova({ canvas, quality, reduced }) → { layout, setScroll, setTint, pulse, setActive, dispose }
 
-const host = document.getElementById('hero3d');
-const canvas = document.getElementById('ice3d');
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Points,
+  IcosahedronGeometry, TorusGeometry, PlaneGeometry, BufferGeometry, BufferAttribute,
+  ShaderMaterial, CanvasTexture, Vector2, Vector3, Color, Quaternion, AdditiveBlending, NoColorSpace
+} from '../vendor/three.custom.min.js';
 
-function start() {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CAM_Z = 10, FOV = 30, PLANE_Z = -4.5;
+const TINTS = {
+  hielo: ['#8fdcff', '#c3a8ff'],
+  agua: ['#58b2ff', '#7fe7ff'],
+  aurora: ['#b9a0ff', '#ff9ad5']
+};
 
+// ---------------------------------------------------------------- GLSL
+const NOISE = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
+vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
+vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1./6.,1./3.);const vec4 D=vec4(0.,.5,1.,2.);
+  vec3 i=floor(v+dot(v,C.yyy));vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz);vec3 l=1.-g;vec3 i1=min(g.xyz,l.zxy);vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx;vec3 x2=x0-i2+C.yyy;vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));
+  float n_=.142857142857;vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.*floor(p*ns.z*ns.z);vec4 x_=floor(j*ns.z);vec4 y_=floor(j-7.*x_);
+  vec4 x=x_*ns.x+ns.yyyy;vec4 y=y_*ns.x+ns.yyyy;vec4 h=1.-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy);vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.+1.;vec4 s1=floor(b1)*2.+1.;vec4 sh=-step(h,vec4(0.));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x);vec3 p1=vec3(a0.zw,h.y);vec3 p2=vec3(a1.xy,h.z);vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;
+  return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}`;
+
+// Fondo común (plano y refracción): palabra NOVA, vetas de luz y halo del material.
+const BACKDROP = /* glsl */`
+uniform sampler2D uTex;
+uniform vec2 uPlane;
+uniform vec3 uTint;
+uniform vec3 uTint2;
+uniform vec2 uGlowPos;
+uniform float uGlow;
+uniform float uText;
+uniform float uGlowK;
+vec3 backdrop(vec2 p, float gain, float gk, float blur){
+  vec2 uv=p/uPlane+.5;
+  vec4 t=texture2D(uTex,uv,blur);
+  vec2 d=p-uGlowPos;
+  float g=exp(-dot(d,d)*.16*uGlowK);
+  float g2=exp(-dot(d-vec2(1.2,-.8),d-vec2(1.2,-.8))*.35*uGlowK);
+  vec3 c=vec3(.0196,.0235,.0314);
+  c+=(uTint*g*.55+uTint2*g2*.12)*uGlow*gk;
+  c+=mix(vec3(.16,.18,.21),vec3(.05,.06,.075),1.-uv.y)*t.r*uText*gain;
+  c+=uTint*t.g*.22*gain*(.4+uText*.6);
+  return c;
+}`;
+
+const BACK_VERT = /* glsl */`
+varying vec2 vP;
+void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xy;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const BACK_FRAG = /* glsl */`
+precision highp float;
+${BACKDROP}
+varying vec2 vP;
+void main(){gl_FragColor=vec4(backdrop(vP,1.,1.,0.),1.);}`;
+
+const BLOB_VERT = /* glsl */`
+uniform float uTime;
+uniform float uAmp;
+uniform float uFreq;
+uniform vec3 uPtr;
+uniform float uPtrAmt;
+uniform float uPulse;
+varying vec3 vPos;
+varying vec3 vNrm;
+varying float vN;
+${NOISE}
+float field(vec3 n){
+  float t=uTime*.22;
+  float a=snoise(n*uFreq+vec3(t,t*.7,-t*.4));
+  float b=snoise(n*uFreq*1.9-vec3(t*.8,-t,t*.5))*.22;
+  float bulge=pow(max(dot(n,uPtr),0.),6.)*uPtrAmt*.22;
+  float wave=sin(dot(n,uPtr)*9.-uTime*7.)*uPulse*.05;
+  return (a+b)*uAmp+bulge+wave;
+}
+vec3 disp(vec3 n){return n*(1.+field(n));}
+void main(){
+  vec3 n=normalize(position);
+  vec3 p=disp(n);
+  vec3 tt=normalize(cross(n,abs(n.y)<.99?vec3(0.,1.,0.):vec3(1.,0.,0.)));
+  vec3 bb=normalize(cross(n,tt));
+  float e=.012;
+  vec3 p1=disp(normalize(n+tt*e));
+  vec3 p2=disp(normalize(n+bb*e));
+  vec3 nn=normalize(cross(p1-p,p2-p));
+  if(dot(nn,n)<0.)nn=-nn;
+  vN=field(n);
+  vec4 w=modelMatrix*vec4(p,1.);
+  vPos=w.xyz;
+  vNrm=normalize(mat3(modelMatrix)*nn);
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+
+const RING_VERT = /* glsl */`
+varying vec3 vPos;
+varying vec3 vNrm;
+varying float vN;
+void main(){
+  vec4 w=modelMatrix*vec4(position,1.);
+  vPos=w.xyz;vNrm=normalize(mat3(modelMatrix)*normal);vN=uv.x*2.;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+
+const GLASS_FRAG = /* glsl */`
+precision highp float;
+${BACKDROP}
+uniform float uTime;
+uniform vec3 uLight;
+uniform float uIor;
+uniform float uBend;
+uniform float uIrid;
+uniform float uGain;
+uniform float uBlur;
+varying vec3 vPos;
+varying vec3 vNrm;
+varying float vN;
+vec3 env(vec3 r){
+  float top=smoothstep(.3,.95,r.y)*smoothstep(1.,.2,abs(r.x));
+  float key=pow(max(dot(r,uLight),0.),48.)*3.2+pow(max(dot(r,uLight),0.),6.)*.25;
+  float sl=smoothstep(.55,.98,-r.x)*smoothstep(.75,0.,abs(r.y-.1));
+  float sr=smoothstep(.6,.98,r.x)*smoothstep(.8,0.,abs(r.y+.15));
+  float fl=smoothstep(.1,.9,-r.y);
+  return vec3(.92,.96,1.)*top*.85+vec3(1.)*key+vec3(.8,.86,.95)*sl*.7+uTint*sr*1.5+uTint2*fl*.18;
+}
+vec2 hitPlane(vec3 dir){float t=(${PLANE_Z.toFixed(2)}-vPos.z)/min(dir.z,-.05);return vPos.xy+dir.xy*t;}
+void main(){
+  vec3 V=normalize(vPos-cameraPosition);
+  vec3 N=normalize(vNrm);
+  if(!gl_FrontFacing)N=-N;
+  float c=clamp(dot(-V,N),0.,1.);
+  vec3 rr=refract(V,N,1./(uIor-.02));
+  vec3 rg=refract(V,N,1./uIor);
+  vec3 rb=refract(V,N,1./(uIor+.025));
+  vec3 refr;
+  refr.r=backdrop(hitPlane(normalize(mix(V,rr,uBend))),uGain,.32,uBlur).r;
+  refr.g=backdrop(hitPlane(normalize(mix(V,rg,uBend))),uGain,.32,uBlur).g;
+  refr.b=backdrop(hitPlane(normalize(mix(V,rb,uBend))),uGain,.32,uBlur).b;
+  float F=mix(.04,1.,pow(1.-c,3.2));
+  vec3 refl=env(reflect(V,N));
+  vec3 film=.5+.5*cos(6.2832*(vN*1.4+c*1.6+uTime*.05+vec3(0.,.33,.67)));
+  vec3 body=refr*mix(vec3(1.),uTint,.14)*(1.-F*.85);
+  body+=uTint*pow(c,3.)*.05;
+  vec3 col=body+refl*F+film*pow(1.-c,2.)*uIrid*.42;
+  col+=pow(1.-c,7.)*uTint*.6;
+  gl_FragColor=vec4(col,1.);
+}`;
+
+const DUST_VERT = /* glsl */`
+uniform float uTime;
+uniform float uSize;
+attribute vec4 aSeed;
+varying float vA;
+void main(){
+  vec3 p=position;
+  p.x+=sin(uTime*aSeed.x+aSeed.y)*.18;
+  p.y+=cos(uTime*aSeed.z+aSeed.w)*.18+mod(uTime*.04*aSeed.x+aSeed.y,2.)*.25;
+  vec4 mv=modelViewMatrix*vec4(p,1.);
+  gl_PointSize=uSize*(1.+aSeed.w*.15)*(8./-mv.z);
+  vA=.25+.75*fract(aSeed.y*7.13);
+  vA*=.6+.4*sin(uTime*1.3*aSeed.z+aSeed.w*6.);
+  gl_Position=projectionMatrix*mv;
+}`;
+const DUST_FRAG = /* glsl */`
+precision highp float;
+uniform vec3 uTint;
+uniform float uO;
+varying float vA;
+void main(){
+  float d=length(gl_PointCoord-.5);
+  float a=smoothstep(.5,0.,d);
+  gl_FragColor=vec4(mix(vec3(1.),uTint,.5)*a*vA*uO,1.);
+}`;
+
+// ---------------------------------------------------------------- helpers
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+const easeOutExpo = t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+export function createNova({ canvas, quality = 'high', reduced = false }) {
+  const low = quality === 'low';
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  } catch (e) { return; } // sin WebGL: se queda el logo de CSS
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', stencil: false });
+  } catch (e) { return null; }
+  const maxDpr = low ? 1.25 : 1.75;
+  let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+  renderer.setPixelRatio(dpr);
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
-  camera.position.set(0, 0, 10.5);
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(FOV, 1, .1, 40);
+  camera.position.set(0, 0, CAM_Z);
 
-  // Reflejos: un estudio fotográfico oscuro con ventanas de luz, generado por código.
-  // El contraste entre zonas oscuras y luces es lo que dibuja los bordes del cristal.
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(studio(), 0.02).texture;
+  // Fondo
+  const texCanvas = document.createElement('canvas');
+  const tex = new CanvasTexture(texCanvas);
+  tex.colorSpace = NoColorSpace;
+  const tint = new Color(TINTS.hielo[0]), tint2 = new Color(TINTS.hielo[1]);
+  const tintTo = tint.clone(), tint2To = tint2.clone();
+  const shared = {
+    uTex: { value: tex }, uPlane: { value: new Vector2(10, 6) },
+    uTint: { value: tint }, uTint2: { value: tint2 },
+    uGlowPos: { value: new Vector2() }, uGlow: { value: 1 }, uGlowK: { value: 1 }, uText: { value: 1 },
+    uTime: { value: 0 }
+  };
+  const back = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({ uniforms: shared, vertexShader: BACK_VERT, fragmentShader: BACK_FRAG, depthWrite: false }));
+  back.position.z = PLANE_Z;
+  back.renderOrder = -1;
+  scene.add(back);
 
-  const key = new THREE.DirectionalLight(0xffffff, 1.6);
-  key.position.set(-4, 5, 6);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0xbfe6ff, 1.1);
-  rim.position.set(5, -2, -3);
-  scene.add(rim);
+  // Grupo del objeto (se mueve con el scroll y el puntero)
+  const rig = new Group();
+  scene.add(rig);
+  const core = new Group();
+  rig.add(core);
 
-  const loader = new THREE.TextureLoader();
+  const light = new Vector3(-.4, .7, .6).normalize();
+  const glassUniforms = extra => ({ ...shared, uLight: { value: light }, uIor: { value: 1.33 }, uBend: { value: 1.0 }, uIrid: { value: .7 }, uGain: { value: 3.2 }, uBlur: { value: 2.2 }, ...extra });
 
-  // ---------- Fondo que se ve a través del hielo ----------
-  const backdropTex = new THREE.CanvasTexture(document.createElement('canvas'));
-  backdropTex.colorSpace = THREE.SRGBColorSpace;
-  const backdrop = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 16),
-    new THREE.MeshBasicMaterial({ map: backdropTex, toneMapped: false })
-  );
-  backdrop.position.z = -3;
-  scene.add(backdrop);
-  let tint = TINTS[document.body.dataset.tint] || TINTS.hielo;
-  paintBackdrop(backdropTex, tint.glow);
-
-  // ---------- Materiales ----------
-  const ice = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff, metalness: 0, roughness: 0.06,
-    transmission: 1, thickness: 0.9, ior: 1.31,
-    attenuationColor: new THREE.Color('#d6eefb'), attenuationDistance: 3.2,
-    clearcoat: 1, clearcoatRoughness: 0.04,
-    iridescence: 0.55, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 620],
-    specularIntensity: 1, envMapIntensity: 1.25
+  const blobU = glassUniforms({
+    ...(low ? { uGain: { value: 2.5 } } : {}),
+    uAmp: { value: .13 }, uFreq: { value: .82 }, uPtr: { value: new Vector3(0, 0, 1) },
+    uPtrAmt: { value: 0 }, uPulse: { value: 0 }
   });
-  const glassRing = ice.clone();
-  glassRing.thickness = 0.5;
-  glassRing.iridescence = 0.9;
-  glassRing.roughness = 0.03;
-  const water = ice.clone();
-  water.ior = 1.333;
-  water.roughness = 0;
-  water.iridescence = 0.25;
-  water.attenuationColor = new THREE.Color('#bfe3f5');
-  water.attenuationDistance = 1.6;
-  const frost = ice.clone();
-  frost.roughness = 0.22;
-  frost.thickness = 0.6;
-  frost.iridescence = 0.3;
+  const blob = new Mesh(new IcosahedronGeometry(1, low ? 26 : 54), new ShaderMaterial({ uniforms: blobU, vertexShader: BLOB_VERT, fragmentShader: GLASS_FRAG }));
+  blob.scale.setScalar(1.12);
+  core.add(blob);
 
-  const world = new THREE.Group();
-  scene.add(world);
-
-  // ---------- Logo encapsulado en una lente de hielo ----------
-  // El logo va fuera de `world`: siempre mira de frente; los aros giran a su alrededor.
-  const badge = new THREE.Group();
-  scene.add(badge);
-  const lensMat = ice.clone();
-  lensMat.thickness = 0.2;
-  lensMat.roughness = 0.02;
-  lensMat.iridescence = 0.35;
-  lensMat.attenuationDistance = 40;
-  const logoTex = loader.load('assets/img/logo.webp', () => { logoReady = true; });
-  logoTex.colorSpace = THREE.SRGBColorSpace;
-  logoTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  // El círculo del logo ocupa ~93,6 % del cuadrado de la imagen.
-  logoTex.repeat.set(0.936, 0.936);
-  logoTex.offset.set(0.032, 0.032);
-  const logo = new THREE.Mesh(
-    new THREE.CircleGeometry(1.12, 128),
-    // color > 1 compensa la luz que absorbe la lente: el blanco del logo sigue siendo blanco.
-    new THREE.MeshBasicMaterial({ map: logoTex, toneMapped: false, color: new THREE.Color(1.18, 1.18, 1.18) })
-  );
-  badge.add(logo);
-  const lens = new THREE.Mesh(new THREE.SphereGeometry(1.2, 96, 64), lensMat);
-  lens.scale.set(1, 1, 0.26);
-  lens.position.z = 0.06;
-  badge.add(lens);
-  const bezel = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.075, 48, 220), glassRing);
-  badge.add(bezel);
-
-  // ---------- Aros de cristal ----------
-  const rings = [
-  // Inclinaciones moderadas: vistos de frente, los aros enmarcan el logo como halos
-  // (radio × cos(inclinación) > radio de la lente) y no tapan la palabra NOVA.
-    { r: 1.62, t: 0.11, tilt: [0.45, 0.2, 0], speed: 0.22, mat: glassRing },
-    { r: 1.92, t: 0.06, tilt: [-0.3, -0.5, 0.4], speed: -0.16, mat: glassRing },
-    { r: 2.2, t: 0.15, tilt: [0.7, -0.45, 0.2], speed: 0.11, mat: water }
-  ].map((o, i) => {
-    const pivot = new THREE.Group();
-    pivot.rotation.set(...o.tilt);
-    const mesh = new THREE.Mesh(new THREE.TorusGeometry(o.r, o.t, 64, 320), o.mat);
-    pivot.add(mesh);
-    world.add(pivot);
-    return { pivot, mesh, speed: o.speed, base: o.tilt, phase: i * 2.1 };
+  // Los tres aros del símbolo
+  const ringU = glassUniforms({ uBend: { value: 1.1 }, uIrid: { value: 1.2 }, uGain: { value: 2.2 }, uIor: { value: 1.45 } });
+  const ringMat = new ShaderMaterial({ uniforms: ringU, vertexShader: RING_VERT, fragmentShader: GLASS_FRAG });
+  const ringDefs = [
+    { r: 1.72, t: .055, rot: [1.18, 0, -.52], spin: .16 },
+    { r: 1.92, t: .042, rot: [1.18, 0, .52], spin: -.12 },
+    { r: 2.14, t: .07, rot: [1.18, 0, 1.5708], spin: .09 }
+  ];
+  const rings = ringDefs.map(d => {
+    const pivot = new Group();
+    pivot.rotation.order = 'ZXY'; // primero se inclina, luego gira alrededor del eje de la cámara
+    const m = new Mesh(new TorusGeometry(d.r, d.t, low ? 20 : 32, low ? 120 : 220), ringMat);
+    pivot.add(m);
+    core.add(pivot);
+    return { pivot, m, d };
   });
 
-  // ---------- Cubitos de hielo y gotas en órbita ----------
-  let seed = 11;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const floaters = [];
-  const cubeGeo = new RoundedBoxGeometry(0.34, 0.34, 0.34, 5, 0.07);
-  const dropGeo = new THREE.SphereGeometry(1, 48, 32);
-  for (let i = 0; i < 14; i++) {
-    const isCube = i < 5;
-    const m = new THREE.Mesh(isCube ? cubeGeo : dropGeo, isCube ? frost : water);
-    const s = isCube ? 0.75 + rnd() * 0.6 : 0.05 + rnd() * 0.1;
-    m.scale.setScalar(s);
-    m.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
-    floaters.push({
-      m, isCube,
-      radius: 2.45 + rnd() * 0.55,
-      angle: rnd() * Math.PI * 2,
-      speed: (0.05 + rnd() * 0.08) * (rnd() > 0.5 ? 1 : -1),
-      lift: (rnd() - 0.5) * 1.6,
-      bob: rnd() * 6,
-      spin: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.6)
-    });
-    world.add(m);
+  // Polvo de luz
+  const N = low ? 160 : 420;
+  const pos = new Float32Array(N * 3), seed = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const r = 2.4 + Math.random() * 4.5, a = Math.random() * Math.PI * 2, y = (Math.random() - .5) * 6;
+    pos.set([Math.cos(a) * r, y, Math.sin(a) * r * .6 - 1], i * 3);
+    seed.set([.2 + Math.random() * .6, Math.random() * 6.28, .2 + Math.random() * .6, Math.random() * 6.28], i * 4);
   }
+  const dustGeo = new BufferGeometry();
+  dustGeo.setAttribute('position', new BufferAttribute(pos, 3));
+  dustGeo.setAttribute('aSeed', new BufferAttribute(seed, 4));
+  const dustU = { uTime: shared.uTime, uSize: { value: 3 * dpr }, uTint: shared.uTint, uO: { value: .55 } };
+  const dust = new Points(dustGeo, new ShaderMaterial({ uniforms: dustU, vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending }));
+  scene.add(dust);
 
-  // ---------- Acabado elegido en la portada (hielo, agua, aurora) ----------
-  // Cambia poco a poco el color que tiñe el cristal, el agua y la luz de contra.
-  const from = { ice: new THREE.Color(), water: new THREE.Color(), rim: new THREE.Color() };
-  let blend = 1;
-  function applyTint(k) {
-    blend = Math.min(1, k);
-    ice.attenuationColor.copy(from.ice).lerp(tint.ice, blend);
-    frost.attenuationColor.copy(ice.attenuationColor);
-    glassRing.attenuationColor.copy(ice.attenuationColor);
-    water.attenuationColor.copy(from.water).lerp(tint.water, blend);
-    rim.color.copy(from.rim).lerp(tint.rim, blend);
+  // ---------------------------------------------------------------- estado
+  const view = { w: 1, h: 1, halfH: 1, halfW: 1, pxPerUnit: 1 };
+  const anchor = { x: 0, y: 0, s: 1 };       // posición de la portada (calculada desde el DOM)
+  const scrollS = { hero: 0, story: 0 };
+  const ptr = { x: 0, y: 0, tx: 0, ty: 0, amt: 0, lastX: 0, lastY: 0 };
+  let pulse = 0, introT = reduced ? 1 : 0, time = 0, active = true, raf = 0, last = 0;
+  let textCx = 0, textCy = 0;
+  const frameTimes = [];
+
+  function paintBackdrop() {
+    const aspect = view.w / view.h;
+    const W = aspect >= 1 ? 2048 : Math.round(2048 * aspect);
+    const H = aspect >= 1 ? Math.round(2048 / aspect) : 2048;
+    // Se libera la textura en cada repintado (solo ocurre al recolocar la escena):
+    // WebGL la vuelve a reservar con el tamaño nuevo y regenera sus mipmaps.
+    tex.dispose();
+    texCanvas.width = W; texCanvas.height = H;
+    const g = texCanvas.getContext('2d');
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, W, H);
+    const pw = shared.uPlane.value.x, ph = shared.uPlane.value.y;
+    // Centro del objeto proyectado sobre el plano del fondo
+    const k = (CAM_Z - PLANE_Z) / CAM_Z;
+    const cx = (anchor.x * k / pw + .5) * W, cy = (.5 - anchor.y * k / ph) * H;
+    textCx = cx; textCy = cy;
+    // Vetas de luz (canal verde)
+    g.globalCompositeOperation = 'lighter';
+    g.lineWidth = Math.max(2, W / 700);
+    for (let i = 0; i < 11; i++) {
+      g.strokeStyle = `rgba(0,255,0,${i % 2 ? .35 : .7})`;
+      g.beginPath();
+      const y = H * (.04 + i * .093);
+      g.moveTo(-20, y);
+      g.bezierCurveTo(W * .3, y - H * .1, W * .62, y + H * .12, W + 20, y - H * .03);
+      g.stroke();
+    }
+    // Palabra NOVA (canal rojo)
+    g.fillStyle = '#f00';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let size = H * .62;
+    g.font = `800 ${size}px "Inter Tight", Inter, system-ui, sans-serif`;
+    if ('letterSpacing' in g) g.letterSpacing = `${-size * .065}px`;
+    const target = W * (aspect >= 1 ? .86 : .96);
+    const mw = g.measureText('NOVA').width;
+    size *= target / mw;
+    g.font = `800 ${size}px "Inter Tight", Inter, system-ui, sans-serif`;
+    if ('letterSpacing' in g) g.letterSpacing = `${-size * .065}px`;
+    g.fillText('NOVA', cx, cy + size * .04);
+    g.globalCompositeOperation = 'source-over';
+    tex.needsUpdate = true;
   }
-  from.ice.copy(tint.ice); from.water.copy(tint.water); from.rim.copy(tint.rim);
-  applyTint(1);
-  addEventListener('nova:tint', e => {
-    const next = TINTS[e.detail];
-    if (!next || next === tint) return;
-    from.ice.copy(ice.attenuationColor); from.water.copy(water.attenuationColor); from.rim.copy(rim.color);
-    tint = next;
-    blend = 0;
-    paintBackdrop(backdropTex, tint.glow);
-    if (calm || !running) { applyTint(1); render(); }
-  });
-
-  // ---------- Interacción ----------
-  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-  addEventListener('pointermove', e => {
-    pointer.tx = e.clientX / innerWidth - 0.5;
-    pointer.ty = e.clientY / innerHeight - 0.5;
-  }, { passive: true });
 
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    view.w = w; view.h = h;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    view.halfH = Math.tan(FOV * Math.PI / 360) * CAM_Z;
+    view.halfW = view.halfH * camera.aspect;
+    view.pxPerUnit = h / (view.halfH * 2);
+    const ph = Math.tan(FOV * Math.PI / 360) * (CAM_Z - PLANE_Z) * 2 * 1.04;
+    shared.uPlane.value.set(ph * camera.aspect, ph);
+    back.scale.set(ph * camera.aspect, ph, 1);
+    dustU.uSize.value = (low ? 2.6 : 3) * dpr;
   }
-  const ro = new ResizeObserver(resize);
-  ro.observe(canvas);
+
+  // Zona libre de la portada en píxeles (la calcula main.js a partir del DOM)
+  function layout(box) {
+    resize();
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    anchor.x = (cx / view.w * 2 - 1) * view.halfW;
+    anchor.y = (1 - cy / view.h * 2) * view.halfH;
+    const fit = Math.min(box.h * 1.02 / 3.7, box.w * .84 / 4.4) / view.pxPerUnit;
+    anchor.s = clamp(fit, .36, 1.05);
+    shared.uGlowK.value = 1 / Math.max(.3, anchor.s * anchor.s);
+    paintBackdrop();
+    if (!raf) { update(0); render(); }
+  }
+
+  function setScroll(hero, story) { scrollS.hero = hero; scrollS.story = story; if (reduced && active) { update(0); render(); } }
+  function setTint(name) {
+    const t = TINTS[name] || TINTS.hielo;
+    tintTo.set(t[0]); tint2To.set(t[1]);
+    if (reduced) { tint.copy(tintTo); tint2.copy(tint2To); update(0); render(); }
+  }
+  function onPointer(e) {
+    if (e.pointerType === 'touch') return;
+    ptr.tx = e.clientX / view.w * 2 - 1;
+    ptr.ty = e.clientY / view.h * 2 - 1;
+    const dx = e.clientX - ptr.lastX, dy = e.clientY - ptr.lastY;
+    ptr.lastX = e.clientX; ptr.lastY = e.clientY;
+    ptr.amt = clamp(ptr.amt + Math.hypot(dx, dy) * .004, 0, 1);
+  }
+  addEventListener('pointermove', onPointer, { passive: true });
+
+  const tmpV = new Vector3(), tmpQ = new Quaternion();
+  function update(dt) {
+    time += dt;
+    shared.uTime.value = time;
+    if (introT < 1) introT = clamp(introT + dt / 2.6);
+    const intro = easeOutExpo(introT);
+
+    tint.lerp(tintTo, clamp(dt * 2.5));
+    tint2.lerp(tint2To, clamp(dt * 2.5));
+
+    ptr.x += (ptr.tx - ptr.x) * clamp(dt * 3);
+    ptr.y += (ptr.ty - ptr.y) * clamp(dt * 3);
+    ptr.amt *= Math.pow(.25, dt);
+    pulse *= Math.pow(.18, dt);
+
+    // Narrativa del scroll: portada → manifiesto
+    const h = smooth(clamp(scrollS.hero));
+    const s = smooth(clamp(scrollS.story));
+    const portrait = view.w < view.h * .9;
+    const storyX = portrait ? 0 : view.halfW * .52;
+    const storyY = portrait ? view.halfH * .42 : -view.halfH * .05;
+    const storyS = portrait ? anchor.s * .62 : Math.min(1, anchor.s * .9);
+    let x = lerp(anchor.x, storyX, s);
+    let y = lerp(anchor.y + h * view.halfH * .12, storyY, s);
+    let sc = lerp(anchor.s * (1 - h * .08), storyS, s) * (.35 + .65 * intro);
+    rig.position.set(x, y, 0);
+    rig.scale.setScalar(sc);
+    shared.uGlowPos.value.set(x * (CAM_Z - PLANE_Z) / CAM_Z, y * (CAM_Z - PLANE_Z) / CAM_Z);
+    shared.uText.value = (1 - smooth(clamp(h * 1.6))) * smooth(clamp(introT * 1.6 - .2));
+    shared.uGlow.value = lerp(1, .7, s);
+
+    rig.rotation.y = ptr.x * .32 + s * .6;
+    rig.rotation.x = ptr.y * .2 - h * .2;
+    core.rotation.z = Math.sin(time * .2) * .05;
+    blob.rotation.y = time * .12;
+    blob.rotation.x = Math.sin(time * .17) * .3;
+
+    blobU.uAmp.value = lerp(.45, .12, intro) + s * .05 + pulse * .08;
+    blobU.uPulse.value = pulse;
+    blobU.uPtrAmt.value = ptr.amt;
+    tmpV.set(ptr.x * 1.1, -ptr.y * 1.1, .9).normalize();
+    blob.updateWorldMatrix(true, false);
+    tmpV.applyQuaternion(blob.getWorldQuaternion(tmpQ).invert());
+    blobU.uPtr.value.copy(tmpV);
+
+    // Los aros se abren poco a poco: de símbolo a halo
+    rings.forEach((r, i) => {
+      const open = s;
+      r.m.rotation.z += r.d.spin * dt * (1 + pulse * 3);
+      r.pivot.rotation.set(
+        lerp(r.d.rot[0], 1.45, open) + Math.sin(time * .3 + i * 2) * .05,
+        r.d.rot[1] + Math.cos(time * .25 + i) * .05,
+        lerp(r.d.rot[2], r.d.rot[2] * .25 + i * .4, open)
+      );
+      const ri = clamp(intro * 1.15 - i * .07);
+      r.pivot.scale.setScalar(lerp(2.6, 1, easeOutExpo(ri)) * (1 + open * (.12 + i * .1)));
+    });
+
+    light.set(-.45 + ptr.x * .7, .75 - ptr.y * .5, .55).normalize();
+    dust.rotation.y = time * .015 + ptr.x * .05;
+  }
+
+  function render() { renderer.render(scene, camera); }
+
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    const dt = Math.min((now - (last || now)) / 1000, 1 / 20);
+    last = now;
+    update(dt);
+    render();
+    // Calidad adaptativa: si el equipo no llega, se baja la resolución interna.
+    if (frameTimes.length < 120) {
+      frameTimes.push(dt);
+      if (frameTimes.length === 120) {
+        const avg = frameTimes.slice(30).reduce((a, b) => a + b, 0) / 90;
+        if (avg > 1 / 40 && dpr > .8) {
+          dpr = Math.max(.8, dpr * .7);
+          renderer.setPixelRatio(dpr);
+          resize();
+          frameTimes.length = 0;
+        }
+      }
+    }
+  }
+
+  function setActive(on) {
+    active = on;
+    if (reduced) { if (on) render(); return; }
+    if (on && !raf && !document.hidden) { last = 0; raf = requestAnimationFrame(loop); }
+    if (!on && raf) { cancelAnimationFrame(raf); raf = 0; }
+  }
+  function onVis() { setActive(active && !document.hidden ? true : active); if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; } }
+  document.addEventListener('visibilitychange', onVis);
+
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setActive(false); canvas.dispatchEvent(new CustomEvent('nova:lost', { bubbles: true })); });
+
+  function dispose() {
+    setActive(false);
+    removeEventListener('pointermove', onPointer);
+    document.removeEventListener('visibilitychange', onVis);
+    scene.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); });
+    tex.dispose();
+    renderer.dispose();
+  }
+
+  // Primer fotograma
   resize();
+  paintBackdrop();
+  if (reduced) { update(0); }
+  setActive(true);
 
-  let visible = true;
-  const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) loop(); });
-  io.observe(canvas);
-
-  let logoReady = false, shown = false, running = false;
-  const clock = new THREE.Clock();
-  let t = 0;
-
-  function frame(dt) {
-    t += dt;
-    if (blend < 1) applyTint(blend + dt * 1.5);
-    pointer.x += (pointer.tx - pointer.x) * 0.05;
-    pointer.y += (pointer.ty - pointer.y) * 0.05;
-    const scroll = Math.min(scrollY, 1200) / 1200;
-    world.rotation.y = pointer.x * 0.35 + scroll * 0.9;
-    world.rotation.x = pointer.y * 0.25 - scroll * 0.25;
-    badge.position.y = Math.sin(t * 0.8) * 0.06;
-    badge.rotation.y = pointer.x * 0.18 + Math.sin(t * 0.5) * 0.06;
-    badge.rotation.x = pointer.y * 0.12;
-    rings.forEach(r => {
-      r.mesh.rotation.z += r.speed * dt;
-      r.pivot.rotation.z += r.speed * 0.5 * dt;
-      r.pivot.rotation.x = r.base[0] + Math.sin(t * 0.35 + r.phase) * 0.12;
-      r.pivot.rotation.y = r.base[1] + Math.cos(t * 0.3 + r.phase) * 0.12;
-    });
-    floaters.forEach(f => {
-      f.angle += f.speed * dt;
-      f.m.position.set(Math.cos(f.angle) * f.radius, f.lift + Math.sin(t * 0.9 + f.bob) * 0.12, Math.sin(f.angle) * f.radius * 0.55);
-      f.m.rotation.x += f.spin.x * dt;
-      f.m.rotation.y += f.spin.y * dt;
-    });
-  }
-
-  function render() {
-    renderer.render(scene, camera);
-    if (!shown && logoReady) { shown = true; host.classList.add('is-webgl'); }
-  }
-
-  function loop() {
-    if (running || calm) return;
-    running = true;
-    clock.getDelta();
-    renderer.setAnimationLoop(() => {
-      if (!visible || document.hidden) { renderer.setAnimationLoop(null); running = false; return; }
-      frame(Math.min(clock.getDelta(), 0.05));
-      render();
-    });
-  }
-
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loop(); });
-
-  if (calm) {
-    // Movimiento reducido: una pose fija, sin animación.
-    frame(0);
-    const still = () => { render(); if (!shown) requestAnimationFrame(still); };
-    still();
-  } else {
-    loop();
-  }
-}
-
-// Estudio para los reflejos: sala oscura + softboxes blancas, una fría y una cálida.
-function studio() {
-  const s = new THREE.Scene();
-  const room = new THREE.Mesh(
-    new THREE.SphereGeometry(20, 32, 16),
-    new THREE.MeshBasicMaterial({ color: 0x15171b, side: THREE.BackSide })
-  );
-  s.add(room);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: 0x9a9a98 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -8;
-  s.add(floor);
-  const box = (w, h, color, pos, look) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
-    m.position.set(...pos);
-    m.lookAt(...look);
-    s.add(m);
+  return {
+    layout, setScroll, setTint, setActive, dispose,
+    pulse() { if (!reduced) pulse = 1; },
+    get ready() { return true; },
+    firstFrame() { update(0); render(); }
   };
-  box(10, 4, new THREE.Color(4, 4, 4), [0, 9, 4], [0, 0, 0]);         // cenital
-  box(3, 12, new THREE.Color(3, 3, 3), [-11, 1, 3], [0, 0, 0]);       // lateral izquierda
-  box(2, 10, new THREE.Color(1.6, 2.4, 3.2), [11, 0, -2], [0, 0, 0]); // contra fría
-  box(6, 1.2, new THREE.Color(3, 2.4, 1.8), [3, -5, 8], [0, 0, 0]);   // rebote cálido
-  box(14, 2, new THREE.Color(2.2, 2.2, 2.2), [0, 2, -12], [0, 0, 0]); // fondo
-  return s;
 }
-
-// Tonos de cada acabado: absorción del hielo, del agua, luz de contra y brillo del fondo.
-const TINTS = {
-  hielo: { ice: new THREE.Color('#d6eefb'), water: new THREE.Color('#bfe3f5'), rim: new THREE.Color('#bfe6ff'), glow: '143,220,255' },
-  agua: { ice: new THREE.Color('#bfe0ff'), water: new THREE.Color('#5fb0ff'), rim: new THREE.Color('#6fb8ff'), glow: '74,168,255' },
-  aurora: { ice: new THREE.Color('#e4dcff'), water: new THREE.Color('#c4b0ff'), rim: new THREE.Color('#c9b4ff'), glow: '185,160,255' }
-};
-
-// Pinta el fondo que se refracta: estudio oscuro (el de la página) con un halo de luz
-// y vetas brillantes; la refracción del hielo las curva y así se lee el volumen.
-function paintBackdrop(tex, glow) {
-  const c = tex.image;
-  c.width = c.height = 1024;
-  const g = c.getContext('2d');
-  g.fillStyle = '#050608';
-  g.fillRect(0, 0, 1024, 1024);
-  const rg = g.createRadialGradient(512, 512, 40, 512, 512, 560);
-  rg.addColorStop(0, `rgba(${glow},.55)`);
-  rg.addColorStop(0.45, `rgba(${glow},.16)`);
-  rg.addColorStop(1, 'rgba(5,6,8,0)');
-  g.fillStyle = rg;
-  g.fillRect(0, 0, 1024, 1024);
-  g.lineWidth = 2.5;
-  for (let i = 0; i < 9; i++) {
-    g.strokeStyle = `rgba(${i % 3 ? '255,255,255' : glow},${i % 2 ? 0.12 : 0.22})`;
-    g.beginPath();
-    const y = 60 + i * 115;
-    g.moveTo(-20, y);
-    g.bezierCurveTo(300, y - 90, 640, y + 120, 1044, y - 30);
-    g.stroke();
-  }
-  tex.needsUpdate = true;
-}
-
-if (host && canvas) start();
