@@ -268,6 +268,10 @@ export function runIntro({ el, tint = 'hielo', onReveal, onDone }) {
   async function startGl() {
     gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('webgl');
+    // WebGL por software (sin aceleración): mejor la versión CSS
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '');
+    if (/swiftshader|basic render|llvmpipe|softpipe|software/i.test(gpu) && !/[?&]gl=1/.test(location.search)) throw new Error('software gl');
     prog = gl.createProgram();
     gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
     gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));

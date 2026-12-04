@@ -49,7 +49,7 @@ em{font-style:normal}
 @keyframes shine{0%,30%{background-position:100% 0}70%,100%{background-position:0 0}}
 
 /* ---------- Grano de película (estático, barato) ---------- */
-.grain{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.grain{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
 /* =====================================================================
    Escena 3D fija
@@ -81,7 +81,7 @@ section{position:relative}
 .mark{width:36px;height:36px;flex:none;border-radius:50%;background:#e9eaec;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 0 18px -2px color-mix(in srgb,var(--glow) 55%,transparent);transform:rotate(var(--spin,0deg));transition:box-shadow .5s,scale .6s var(--ease)}
 .brand:hover .mark{scale:1.08;box-shadow:0 0 0 1px rgba(255,255,255,.3),0 0 26px 0 color-mix(in srgb,var(--glow) 75%,transparent)}
 .nav .mark,.page-nav .mark{view-transition-name:nova-badge}
-.nav-links{display:flex;gap:6px;padding:5px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.025);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.nav-links{display:flex;gap:6px;padding:5px;border:1px solid var(--line);border-radius:999px;background:rgba(12,14,18,.72)}
 .nav-links a{position:relative;padding:8px 16px;border-radius:999px;font-size:14px;color:var(--muted);transition:color .3s,background .3s}
 .nav-links a:hover,.nav-links a.is-current{color:var(--ink);background:rgba(255,255,255,.07)}
 .nav-end{justify-self:end;display:flex;align-items:center;gap:10px}
@@ -116,7 +116,7 @@ section{position:relative}
 .btn-solid{background:var(--glow);color:var(--on-glow);box-shadow:0 10px 40px -12px color-mix(in srgb,var(--glow) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.6)}
 .btn-solid:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);transform:translateX(-110%);transition:transform .9s var(--ease)}
 .btn-solid:hover:before{transform:translateX(110%)}
-.btn-ghost{border:1px solid var(--line2);background:rgba(255,255,255,.03);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btn-ghost{border:1px solid var(--line2);background:rgba(12,14,18,.6)}
 .btn-ghost:hover{border-color:var(--ink);background:rgba(255,255,255,.07)}
 .btn-arrow{display:inline-block;transition:transform .5s var(--ease)}
 .btn:hover .btn-arrow{transform:translateX(5px)}
@@ -139,7 +139,7 @@ section{position:relative}
 .hero-actions{display:flex;flex-wrap:wrap;gap:12px}
 .finish{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .finish-label{margin-right:6px;letter-spacing:.12em;text-transform:uppercase;font-size:12px}
-.finish button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 7px;border-radius:999px;border:1px solid var(--line);background:rgba(5,6,8,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;color:var(--muted);transition:border-color .4s,color .4s,background .4s}
+.finish button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 7px;border-radius:999px;border:1px solid var(--line);background:rgba(8,10,13,.65);font-size:13px;color:var(--muted);transition:border-color .4s,color .4s,background .4s}
 .finish button:hover{color:var(--ink)}
 .finish i{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 12%,var(--c) 48%,#08121c 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 0 14px -2px var(--c)}
 .finish button[aria-pressed=true]{border-color:color-mix(in srgb,var(--glow) 70%,transparent);color:var(--ink);background:color-mix(in srgb,var(--glow) 10%,transparent)}
@@ -148,7 +148,7 @@ section{position:relative}
 @keyframes cue{0%{opacity:0;transform:translateY(-4px)}40%{opacity:1}100%{opacity:0;transform:translateY(14px)}}
 
 /* ---------- Franja ---------- */
-.marquee{position:relative;z-index:1;display:flex;align-items:center;gap:28px;border-block:1px solid var(--line);background:rgba(5,6,8,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden;padding-left:var(--pad)}
+.marquee{position:relative;z-index:1;display:flex;align-items:center;gap:28px;border-block:1px solid var(--line);background:rgba(5,6,8,.82);overflow:hidden;padding-left:var(--pad)}
 .marquee-label{flex:none;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--glow);padding-block:22px}
 .marquee-track{display:flex;width:max-content;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);animation:marquee 38s linear infinite}
 .marquee-row{display:flex;flex:none}
@@ -585,4 +585,14 @@ html.has-intro .intro.gl{background:transparent}
 @keyframes pageBadge{from{transform:perspective(700px) rotateY(-14deg) rotateX(6deg) translateY(4px)}to{transform:perspective(700px) rotateY(14deg) rotateX(-6deg) translateY(-6px)}}
 
 /* Luz que sigue al puntero en la portada (solo con ratón) */
-.has-cursor .hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(38vw circle at var(--hx,70%) var(--hy,40%),color-mix(in srgb,var(--glow) 9%,transparent),transparent 70%);mix-blend-mode:screen;transition:background-position .2s}
+.has-cursor .hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(38vw circle at var(--hx,70%) var(--hy,40%),color-mix(in srgb,var(--glow) 9%,transparent),transparent 70%)}
+
+/* =====================================================================
+   Pulido: luz en los sectores y borde de luz en el formulario
+   ===================================================================== */
+.sector-list li{background:linear-gradient(100deg,currentColor 0 40%,#fff 48%,var(--glow) 54%,currentColor 62% 100%) 120% 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;transition:color .6s,transform .8s var(--ease),background-position 1.4s var(--ease)}
+.sector-list li.on{color:transparent;background-position:0 0;background-image:linear-gradient(100deg,var(--ink) 0 40%,#fff 48%,var(--glow) 54%,var(--ink) 62% 100%)}
+.sector-list li.on:after{-webkit-text-fill-color:initial}
+.form:before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;background:conic-gradient(from var(--a),transparent 0 70%,color-mix(in srgb,var(--glow) 80%,transparent) 82%,#fff 86%,transparent 92%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+@media (prefers-reduced-motion:no-preference){.form:before{animation:formLight 7s linear infinite}}
+@keyframes formLight{to{--a:360deg}}

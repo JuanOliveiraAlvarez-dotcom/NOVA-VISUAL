@@ -183,23 +183,31 @@ function heroBox() {
   // En móvil la zona crece hacia arriba y hacia abajo: el centro queda entre etiqueta y titular.
   return wide ? { x: 0, y: top, w: vw, h: gap + extra } : { x: 0, y: top - extra * .45, w: vw, h: Math.max(220, gap + extra) };
 }
-function webglOK() {
+// Tarjeta gráfica: sin WebGL, o con WebGL por software (equipos sin aceleración,
+// controladores antiguos en Windows…), se queda la versión estática.
+// ?gl=1 fuerza la escena (solo para pruebas).
+const GPU = (() => {
   try {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl2') || c.getContext('webgl');
-    if (!gl) return false;
+    if (!gl) return { ok: false };
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
     const ext = gl.getExtension('WEBGL_lose_context'); ext && ext.loseContext();
-    return true;
-  } catch (e) { return false; }
-}
+    const soft = /swiftshader|basic render|llvmpipe|softpipe|software/i.test(name);
+    const weak = /intel|mali-[gt]?[0-7]\d?\b|adreno[^\d]*[3-5]\d\d|powervr/i.test(name);
+    return { ok: !soft || /[?&]gl=1/.test(location.search), weak, name };
+  } catch (e) { return { ok: false }; }
+})();
+function webglOK() { return GPU.ok; }
 async function startScene() {
   const conn = navigator.connection || {};
   if (conn.saveData || !webglOK()) return;
   const mobile = mq('(max-width: 760px)').matches || mq('(pointer: coarse)').matches;
-  const quality = (mobile || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
+  const quality = (mobile || GPU.weak || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js?v=20261204c');
+    const mod = await import('./hero3d.js?v=20261204d');
     nova = mod.createNova({ canvas, quality, reduced, hold: introState === 'playing' });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');
@@ -223,12 +231,10 @@ function endIntro() {
   root.classList.remove('has-intro');
   if (introEl && introEl.isConnected) introEl.remove();
   revealHero(0);
-  nova && nova.reveal();
+  if (nova) nova.reveal(); else kick();
 }
 if (introState === 'playing') {
-  // Con la intro delante, la escena 3D se prepara ya (queda oculta y en espera)
-  startScene();
-  import('./intro.js?v=20261204c').then(m => m.runIntro({
+  import('./intro.js?v=20261204d').then(m => m.runIntro({
     el: introEl,
     tint: root.dataset.tint || 'hielo',
     onReveal() { introState = 'revealed'; revealHero(60); nova && nova.reveal(); },

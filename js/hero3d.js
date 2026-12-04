@@ -1,7 +1,7 @@
-// NOVA VISUAL — núcleo de cristal líquido (WebGL).
+// NOVA VISUAL — cinta de cristal líquido (WebGL).
 //
-// Un único objeto 3D representa la marca: un núcleo líquido que respira,
-// rodeado por los tres aros del símbolo NOVA. Detrás, la palabra NOVA.
+// La cinta de cristal líquido del logo, en 3D: fluye en S atravesando la
+// palabra NOVA del fondo, que se ve refractada a través del cristal.
 // El cristal no usa los materiales «transmission» de three.js (que exigen
 // un segundo render de la escena): un shader propio calcula la refracción
 // contra el plano del fondo de forma analítica, con aberración cromática,
@@ -81,51 +81,52 @@ ${BACKDROP}
 varying vec2 vP;
 void main(){gl_FragColor=vec4(backdrop(vP,1.,1.,0.),1.);}`;
 
-const BLOB_VERT = /* glsl */`
+const RIBBON_VERT = /* glsl */`
 uniform float uTime;
-uniform float uAmp;
-uniform float uFreq;
-uniform vec3 uPtr;
-uniform float uPtrAmt;
+uniform float uSeed;
+uniform float uW;
+uniform float uTh;
+uniform float uDraw;
+uniform float uOpen;
 uniform float uPulse;
+uniform vec2 uPtr;
 varying vec3 vPos;
 varying vec3 vNrm;
 varying float vN;
 ${NOISE}
-float field(vec3 n){
-  float t=uTime*.22;
-  float a=snoise(n*uFreq+vec3(t,t*.7,-t*.4));
-  float b=snoise(n*uFreq*1.9-vec3(t*.8,-t,t*.5))*.22;
-  float bulge=pow(max(dot(n,uPtr),0.),6.)*uPtrAmt*.22;
-  float wave=sin(dot(n,uPtr)*9.-uTime*7.)*uPulse*.05;
-  return (a+b)*uAmp+bulge+wave;
+// Eje de la cinta: una S vertical que atraviesa la palabra NOVA, como la cinta del logo
+vec3 centre(float u){
+  float t=uTime*.22+uSeed*7.;
+  float amp=1.+uOpen*.35;
+  float y=mix(1.8,-1.8,u);
+  float x=(sin(u*5.4+t*1.2+uSeed*2.)*.95+snoise(vec3(u*1.5,t*.55,uSeed*5.+1.3))*.38)*amp;
+  float z=cos(u*4.2+t+uSeed)*.75+snoise(vec3(u*1.2,t*.45,uSeed*3.+7.1))*.35;
+  x+=uPtr.x*.45*sin(u*3.1416);
+  y+=uPtr.y*.25*sin(u*3.1416);
+  return vec3(x,y,z);
 }
-vec3 disp(vec3 n){return n*(1.+field(n));}
 void main(){
-  vec3 n=normalize(position);
-  vec3 p=disp(n);
-  vec3 tt=normalize(cross(n,abs(n.y)<.99?vec3(0.,1.,0.):vec3(1.,0.,0.)));
-  vec3 bb=normalize(cross(n,tt));
-  float e=.012;
-  vec3 p1=disp(normalize(n+tt*e));
-  vec3 p2=disp(normalize(n+bb*e));
-  vec3 nn=normalize(cross(p1-p,p2-p));
-  if(dot(nn,n)<0.)nn=-nn;
-  vN=field(n);
-  vec4 w=modelMatrix*vec4(p,1.);
-  vPos=w.xyz;
+  float u=uv.x, v=uv.y*6.2832;
+  vec3 c=centre(u);
+  vec3 T=normalize(centre(u+.004)-centre(u-.004));
+  vec3 N0=normalize(cross(T,vec3(0.,0.,1.)));
+  vec3 B0=cross(T,N0);
+  float a=u*3.6+uTime*.3+uSeed*4.+sin(uTime*.4+u*2.)*.6;
+  vec3 N=N0*cos(a)+B0*sin(a);
+  vec3 B=cross(T,N);
+  // pulso: una onda recorre la cinta
+  c+=N0*sin(u*22.-uTime*8.)*uPulse*.09;
+  // se vierte de arriba abajo al aparecer y se afina en los extremos
+  float taper=smoothstep(0.,.14,u)*(1.-smoothstep(.86,1.,u))*(1.-smoothstep(uDraw-.12,uDraw,u));
+  float w=max(uW*taper*(.75+.25*sin(u*7.+uTime*.6+uSeed)),.002);
+  float th=max(uTh*(.4+.6*taper),.002);
+  vec3 p=c+N*(cos(v)*w)+B*(sin(v)*th);
+  vec3 nn=normalize(N*(cos(v)/w)+B*(sin(v)/th));
+  vN=u*2.+uSeed;
+  vec4 wp=modelMatrix*vec4(p,1.);
+  vPos=wp.xyz;
   vNrm=normalize(mat3(modelMatrix)*nn);
-  gl_Position=projectionMatrix*viewMatrix*w;
-}`;
-
-const RING_VERT = /* glsl */`
-varying vec3 vPos;
-varying vec3 vNrm;
-varying float vN;
-void main(){
-  vec4 w=modelMatrix*vec4(position,1.);
-  vPos=w.xyz;vNrm=normalize(mat3(modelMatrix)*normal);vN=uv.x*2.;
-  gl_Position=projectionMatrix*viewMatrix*w;
+  gl_Position=projectionMatrix*viewMatrix*wp;
 }`;
 
 const GLASS_FRAG = /* glsl */`
@@ -208,9 +209,9 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
   const low = quality === 'low';
   let renderer;
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', stencil: false });
+    renderer = new WebGLRenderer({ canvas, antialias: !low && (window.devicePixelRatio || 1) < 1.5, alpha: false, powerPreference: 'high-performance', stencil: false });
   } catch (e) { return null; }
-  const maxDpr = low ? 1.25 : 1.75;
+  const maxDpr = low ? 1.25 : 1.5;
   let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   renderer.setPixelRatio(dpr);
 
@@ -244,30 +245,21 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
   const light = new Vector3(-.4, .7, .6).normalize();
   const glassUniforms = extra => ({ ...shared, uLight: { value: light }, uIor: { value: 1.33 }, uBend: { value: 1.0 }, uIrid: { value: .7 }, uGain: { value: 3.2 }, uBlur: { value: 2.2 }, ...extra });
 
-  const blobU = glassUniforms({
-    ...(low ? { uGain: { value: 2.5 } } : {}),
-    uAmp: { value: .13 }, uFreq: { value: .82 }, uPtr: { value: new Vector3(0, 0, 1) },
-    uPtrAmt: { value: 0 }, uPulse: { value: 0 }
-  });
-  const blob = new Mesh(new IcosahedronGeometry(1, low ? 26 : 54), new ShaderMaterial({ uniforms: blobU, vertexShader: BLOB_VERT, fragmentShader: GLASS_FRAG }));
-  blob.scale.setScalar(1.12);
-  core.add(blob);
-
-  // Los tres aros del símbolo
-  const ringU = glassUniforms({ uBend: { value: 1.1 }, uIrid: { value: 1.2 }, uGain: { value: 2.2 }, uIor: { value: 1.45 } });
-  const ringMat = new ShaderMaterial({ uniforms: ringU, vertexShader: RING_VERT, fragmentShader: GLASS_FRAG });
-  const ringDefs = [
-    { r: 1.72, t: .055, rot: [1.18, 0, -.52], spin: .16 },
-    { r: 1.92, t: .042, rot: [1.18, 0, .52], spin: -.12 },
-    { r: 2.14, t: .07, rot: [1.18, 0, 1.5708], spin: .09 }
-  ];
-  const rings = ringDefs.map(d => {
-    const pivot = new Group();
-    pivot.rotation.order = 'ZXY'; // primero se inclina, luego gira alrededor del eje de la cámara
-    const m = new Mesh(new TorusGeometry(d.r, d.t, low ? 20 : 32, low ? 120 : 220), ringMat);
-    pivot.add(m);
-    core.add(pivot);
-    return { pivot, m, d };
+  // Dos cintas de cristal líquido (la principal y una hebra fina que la acompaña)
+  const ribGeo = new PlaneGeometry(1, 1, low ? 200 : 380, low ? 14 : 22);
+  const ribbons = [
+    { seed: 0, w: .5, th: .085, gain: low ? 2.6 : 3.1 },
+    { seed: .37, w: .16, th: .05, gain: 2.4 }
+  ].map(d => {
+    const u = glassUniforms({
+      uGain: { value: d.gain }, uIor: { value: 1.4 }, uBend: { value: 1.05 }, uIrid: { value: .55 },
+      uSeed: { value: d.seed }, uW: { value: d.w }, uTh: { value: d.th }, uDraw: { value: reduced ? 1.12 : 0 },
+      uOpen: { value: 0 }, uPulse: { value: 0 }, uPtr: { value: new Vector2() }
+    });
+    const m = new Mesh(ribGeo, new ShaderMaterial({ uniforms: u, vertexShader: RIBBON_VERT, fragmentShader: GLASS_FRAG }));
+    m.frustumCulled = false;
+    core.add(m);
+    return { m, u, d };
   });
 
   // Polvo de luz
@@ -406,7 +398,7 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     const storyS = portrait ? anchor.s * .62 : Math.min(1, anchor.s * .9);
     let x = lerp(anchor.x, storyX, s);
     let y = lerp(anchor.y + h * view.halfH * .12, storyY, s);
-    let sc = lerp(anchor.s * (1 - h * .08), storyS, s) * (.35 + .65 * intro);
+    let sc = lerp(anchor.s * (1 - h * .08), storyS, s) * (.8 + .2 * intro);
     rig.position.set(x, y, 0);
     rig.scale.setScalar(sc);
     shared.uGlowPos.value.set(x * (CAM_Z - PLANE_Z) / CAM_Z, y * (CAM_Z - PLANE_Z) / CAM_Z);
@@ -416,29 +408,14 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     rig.rotation.y = ptr.x * .32 + s * .6;
     rig.rotation.x = ptr.y * .2 - h * .2;
     core.rotation.z = Math.sin(time * .2) * .05;
-    blob.rotation.y = time * .12;
-    blob.rotation.x = Math.sin(time * .17) * .3;
-
-    blobU.uAmp.value = lerp(.45, .12, intro) + s * .05 + pulse * .08;
-    blobU.uPulse.value = pulse;
-    blobU.uPtrAmt.value = ptr.amt;
-    tmpV.set(ptr.x * 1.1, -ptr.y * 1.1, .9).normalize();
-    blob.updateWorldMatrix(true, false);
-    tmpV.applyQuaternion(blob.getWorldQuaternion(tmpQ).invert());
-    blobU.uPtr.value.copy(tmpV);
-
-    // Los aros se abren poco a poco: de símbolo a halo
-    rings.forEach((r, i) => {
-      const open = s;
-      r.m.rotation.z += r.d.spin * dt * (1 + pulse * 3);
-      r.pivot.rotation.set(
-        lerp(r.d.rot[0], 1.45, open) + Math.sin(time * .3 + i * 2) * .05,
-        r.d.rot[1] + Math.cos(time * .25 + i) * .05,
-        lerp(r.d.rot[2], r.d.rot[2] * .25 + i * .4, open)
-      );
-      const ri = clamp(intro * 1.15 - i * .07);
-      r.pivot.scale.setScalar(lerp(2.6, 1, easeOutExpo(ri)) * (1 + open * (.12 + i * .1)));
+    ribbons.forEach((r, i) => {
+      const k = clamp(intro * 1.25 - i * .18);
+      r.u.uDraw.value = reduced ? 1.12 : lerp(0, 1.12, easeOutExpo(k));
+      r.u.uOpen.value = s;
+      r.u.uPulse.value = pulse;
+      r.u.uPtr.value.set(ptr.x, -ptr.y);
     });
+    core.rotation.y = Math.sin(time * .15) * .25 + s * .5;
 
     light.set(-.45 + ptr.x * .7, .75 - ptr.y * .5, .55).normalize();
     dust.rotation.y = time * .015 + ptr.x * .05;
@@ -452,17 +429,15 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     last = now;
     update(dt);
     render();
-    // Calidad adaptativa: si el equipo no llega, se baja la resolución interna.
-    if (frameTimes.length < 120) {
-      frameTimes.push(dt);
-      if (frameTimes.length === 120) {
-        const avg = frameTimes.slice(30).reduce((a, b) => a + b, 0) / 90;
-        if (avg > 1 / 40 && dpr > .8) {
-          dpr = Math.max(.8, dpr * .7);
-          renderer.setPixelRatio(dpr);
-          resize();
-          frameTimes.length = 0;
-        }
+    // Calidad adaptativa continua: si el equipo no llega a ~45 fps, se baja la resolución interna
+    frameTimes.push(dt);
+    if (frameTimes.length >= 90) {
+      const avg = frameTimes.slice(20).reduce((a, b) => a + b, 0) / (frameTimes.length - 20);
+      frameTimes.length = 0;
+      if (avg > 1 / 45 && dpr > .6) {
+        dpr = Math.max(.6, dpr * .78);
+        renderer.setPixelRatio(dpr);
+        resize();
       }
     }
   }
