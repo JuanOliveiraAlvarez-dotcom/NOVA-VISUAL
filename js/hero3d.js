@@ -94,32 +94,42 @@ varying vec3 vPos;
 varying vec3 vNrm;
 varying float vN;
 ${NOISE}
-// Eje de la cinta: una S vertical que atraviesa la palabra NOVA, como la cinta del logo
+// Eje de la cinta: un anillo cerrado alrededor del medallón (como los anillos de un planeta).
+// Su radio es mayor que el del medallón, así que nunca lo atraviesa: por delante lo tapa
+// y por detrás queda oculto por él (prueba de profundidad real).
+uniform float uR;
+uniform float uIncl;
+uniform float uRoll;
 vec3 centre(float u){
   float t=uTime*.22+uSeed*7.;
-  float amp=1.+uOpen*.35;
-  float y=mix(1.8,-1.8,u);
-  float x=(sin(u*5.4+t*1.2+uSeed*2.)*.95+snoise(vec3(u*1.5,t*.55,uSeed*5.+1.3))*.38)*amp;
-  float z=cos(u*4.2+t+uSeed)*.75+snoise(vec3(u*1.2,t*.45,uSeed*3.+7.1))*.35;
-  x+=uPtr.x*.45*sin(u*3.1416);
-  y+=uPtr.y*.25*sin(u*3.1416);
-  return vec3(x,y,z);
+  float a=u*6.2832;
+  float r=uR*(1.+.035*sin(a*3.+t*1.3)+uOpen*.08);
+  vec3 p=vec3(cos(a)*r,.045*sin(a*2.+t),sin(a)*r);
+  // inclinación hacia la cámara (la mitad delantera queda abajo) y giro en el plano de la pantalla
+  float ci=cos(uIncl),si=sin(uIncl);
+  p=vec3(p.x,p.y*ci-p.z*si,p.y*si+p.z*ci);
+  float cr=cos(uRoll),sr=sin(uRoll);
+  p=vec3(p.x*cr-p.y*sr,p.x*sr+p.y*cr,p.z);
+  p.xy+=uPtr*.06;
+  return p;
 }
 void main(){
   float u=uv.x, v=uv.y*6.2832;
   vec3 c=centre(u);
-  vec3 T=normalize(centre(u+.004)-centre(u-.004));
-  vec3 N0=normalize(cross(T,vec3(0.,0.,1.)));
+  vec3 T=normalize(centre(u+.002)-centre(u-.002));
+  vec3 C=normalize(c);
+  vec3 N0=normalize(cross(T,cross(C,T))+vec3(0.,0.,1e-4));
   vec3 B0=cross(T,N0);
-  float a=u*3.6+uTime*.3+uSeed*4.+sin(uTime*.4+u*2.)*.6;
-  vec3 N=N0*cos(a)+B0*sin(a);
+  // giro de la cinta sobre sí misma: número entero de vueltas para que el anillo cierre sin costura
+  float a=u*6.2832*2.+uTime*.35+uSeed*4.;
+  float tw=.35*sin(a);
+  vec3 N=N0*cos(tw)+B0*sin(tw);
   vec3 B=cross(T,N);
-  // pulso: una onda recorre la cinta
-  c+=N0*sin(u*22.-uTime*8.)*uPulse*.09;
-  // se vierte de arriba abajo al aparecer y se afina en los extremos
-  float taper=smoothstep(0.,.14,u)*(1.-smoothstep(.86,1.,u))*(1.-smoothstep(uDraw-.12,uDraw,u));
-  float w=max(uW*taper*(.75+.25*sin(u*7.+uTime*.6+uSeed)),.002);
-  float th=max(uTh*(.4+.6*taper),.002);
+  c+=B0*sin(u*6.2832*6.-uTime*6.)*uPulse*.05;
+  // al aparecer, el anillo se dibuja alrededor del medallón
+  float grow=1.-smoothstep(uDraw-.08,uDraw,u);
+  float w=max(uW*grow*(.85+.15*sin(u*6.2832*3.+uTime*.8+uSeed*3.)),.002);
+  float th=max(uTh*(.3+.7*grow),.002);
   vec3 p=c+N*(cos(v)*w)+B*(sin(v)*th);
   vec3 nn=normalize(N*(cos(v)/w)+B*(sin(v)/th));
   vN=u*2.+uSeed;
@@ -310,15 +320,18 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
   const glassUniforms = extra => ({ ...shared, uLight: { value: light }, uIor: { value: 1.33 }, uBend: { value: 1.0 }, uIrid: { value: .7 }, uGain: { value: 3.2 }, uBlur: { value: 2.2 }, ...extra });
 
   // Dos cintas de cristal líquido (la principal y una hebra fina que la acompaña)
-  const ribGeo = new PlaneGeometry(1, 1, low ? 200 : 380, low ? 14 : 22);
+  // Anillo principal: coincide con la órbita de los iconos de redes (main.js)
+  const RING_R = 1.82, RING_INCL = Math.asin(.3), RING_ROLL = .21;
+  const ribGeo = new PlaneGeometry(1, 1, low ? 220 : 400, low ? 12 : 18);
   const ribbons = [
-    { seed: 0, w: .4, th: .075, gain: low ? 2.6 : 3.1 },
-    { seed: .37, w: .16, th: .05, gain: 2.4 }
+    { seed: 0, w: .2, th: .028, gain: low ? 2.6 : 3.1, r: RING_R, incl: RING_INCL, roll: RING_ROLL },
+    { seed: .37, w: .06, th: .022, gain: 2.4, r: RING_R * 1.1, incl: -.62, roll: -.42 }
   ].map(d => {
     const u = glassUniforms({
       uGain: { value: d.gain }, uIor: { value: 1.4 }, uBend: { value: 1.05 }, uIrid: { value: .55 },
       uSeed: { value: d.seed }, uW: { value: d.w }, uTh: { value: d.th }, uDraw: { value: reduced ? 1.12 : 0 },
-      uOpen: { value: 0 }, uPulse: { value: 0 }, uPtr: { value: new Vector2() }
+      uOpen: { value: 0 }, uPulse: { value: 0 }, uPtr: { value: new Vector2() },
+      uR: { value: d.r }, uIncl: { value: d.incl }, uRoll: { value: d.roll }
     });
     const m = new Mesh(ribGeo, new ShaderMaterial({ uniforms: u, vertexShader: RIBBON_VERT, fragmentShader: GLASS_FRAG }));
     m.frustumCulled = false;
@@ -327,7 +340,7 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
   });
 
   // El planeta: la insignia oficial como medallón de cristal, atravesado por la cinta
-  const COIN_R = 1.18, COIN_T = .075;
+  const COIN_R = 1.18, COIN_T = .1;
   const coin = new Group();
   core.add(coin);
   const logoImg = new Image();
@@ -434,7 +447,7 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     anchor.x = (cx / view.w * 2 - 1) * view.halfW;
     anchor.y = (1 - cy / view.h * 2) * view.halfH;
-    const fit = Math.min(box.h / 4.4, box.w * .8 / 3.8) / view.pxPerUnit;
+    const fit = Math.min(box.h / 3.5, box.w * .84 / 4.3) / view.pxPerUnit;
     anchor.s = clamp(fit, .36, 1.05);
     shared.uGlowK.value = 1 / Math.max(.3, anchor.s * anchor.s);
     paintBackdrop();
@@ -498,12 +511,12 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
       r.u.uPulse.value = pulse;
       r.u.uPtr.value.set(ptr.x, -ptr.y);
     });
-    core.rotation.y = Math.sin(time * .15) * .25 + s * .5;
+    core.rotation.y = s * .35;
     // Medallón: entra girando, flota y se orienta hacia el puntero
-    coin.rotation.y = Math.sin(time * .32) * .42 + ptr.x * .35 + (1 - intro) * Math.PI * 2.4 - s * .4;
-    coin.rotation.x = Math.sin(time * .23) * .08 + ptr.y * .18;
+    coin.rotation.y = Math.sin(time * .3) * .3 + ptr.x * .3 + (1 - intro) * .9 - s * .4;
+    coin.rotation.x = Math.sin(time * .23) * .06 + ptr.y * .14;
     coin.position.y = Math.sin(time * .5) * .05;
-    coin.scale.setScalar(lerp(.55, 1, easeOutExpo(clamp(introT * 1.4))));
+    coin.scale.setScalar(lerp(.82, 1, easeOutExpo(clamp(introT * 1.2))));
     coinU.uSweep.value = ((time * .22) % 2.2) * 2.6 - 2.2;
 
     light.set(-.45 + ptr.x * .7, .75 - ptr.y * .5, .55).normalize();
@@ -562,6 +575,8 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     layout, setScroll, setTint, setActive, dispose,
     pulse() { if (!reduced) pulse = 1; },
     reveal() { hold = false; },
+    // Anillo y medallón en píxeles CSS (para que los iconos de redes viajen sobre el anillo)
+    orbitPx() { const k = anchor.s * view.pxPerUnit; return { r: RING_R * k, coin: COIN_R * k, incl: RING_INCL, roll: RING_ROLL }; },
     get ready() { return true; },
     firstFrame() { update(0); render(); }
   };

@@ -618,3 +618,5 @@ html.has-intro .intro.gl{background:transparent}
 @media (max-width:760px){.orbit{--sat:52px}.sat-label{display:none}}
 .orbit:before{content:"";position:absolute;left:var(--ox,50%);top:var(--oy,40%);width:calc(var(--orx,300px)*2.36);height:calc(var(--ory,90px)*2.36);margin:calc(var(--ory,90px)*-1.18) 0 0 calc(var(--orx,300px)*-1.18);border-radius:50%;transform:rotate(calc(var(--otilt,-12deg) * -.6));border:1px dashed rgba(255,255,255,.07);pointer-events:none}
 .sat-orb:before{content:"";position:absolute;left:50%;top:100%;width:2px;height:calc(var(--sat,74px)*.9);margin-left:-1px;background:linear-gradient(color-mix(in srgb,var(--glow) 60%,transparent),transparent);opacity:.35;filter:blur(1px);transform-origin:50% 0;transform:rotate(calc(var(--otilt,-12deg) + 90deg));pointer-events:none;display:none}
+.orbit-ring,.orbit:before{transition:opacity .8s}
+.has-3d .orbit-ring,.has-3d .orbit:before{opacity:0}

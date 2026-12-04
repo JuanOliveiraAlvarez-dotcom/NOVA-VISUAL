@@ -207,14 +207,14 @@ async function startScene() {
   const quality = (mobile || GPU.weak || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js?v=20261204f');
+    const mod = await import('./hero3d.js?v=20261204g');
     nova = mod.createNova({ canvas, quality, reduced, hold: introState === 'playing' });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');
     nova.layout(heroBox());
     onScroll(true);
-    requestAnimationFrame(() => stage.classList.add('is-live'));
-    canvas.addEventListener('nova:lost', () => { stage.classList.remove('is-live'); nova = null; });
+    requestAnimationFrame(() => { stage.classList.add('is-live'); root.classList.add('has-3d'); document.dispatchEvent(new Event('nova:layout')); });
+    canvas.addEventListener('nova:lost', () => { stage.classList.remove('is-live'); root.classList.remove('has-3d'); nova = null; document.dispatchEvent(new Event('nova:layout')); });
   } catch (err) {
     console.warn('NOVA: escena 3D no disponible', err);
   }
@@ -237,9 +237,17 @@ if (orbit) {
     const wide = vw > 760;
     O.cx = b.x + b.w / 2;
     O.cy = b.y + b.h / 2 - top;
-    O.rx = wide ? Math.min(b.w * .3, b.h * .95, 460) : Math.min(vw / 2 - 34, 190);
-    O.ry = O.rx * (wide ? .3 : .34);
-    O.tilt = wide ? -.21 : -.16;
+    // Con la escena 3D, los iconos viajan sobre el anillo de cristal que rodea el medallón
+    const g = nova && nova.orbitPx && nova.orbitPx();
+    if (g) {
+      O.rx = g.r; O.ry = g.r * Math.sin(g.incl); O.tilt = -g.roll; O.coin = g.coin;
+    } else {
+      O.rx = wide ? Math.min(b.w * .3, b.h * .95, 460) : Math.min(vw / 2 - 34, 190);
+      O.ry = O.rx * (wide ? .3 : .34);
+      O.tilt = wide ? -.21 : -.16;
+      const po = $('.poster-orb');
+      O.coin = po ? po.offsetWidth / 2 : 0;
+    }
     orbit.style.setProperty('--ox', O.cx + 'px');
     orbit.style.setProperty('--oy', O.cy + 'px');
     orbit.style.setProperty('--orx', O.rx + 'px');
@@ -256,7 +264,14 @@ if (orbit) {
       const Y = O.cy + x * sn + y * c + O.py * (6 + front * 10);
       const sc = .66 + front * .56;
       el.style.transform = `translate3d(${X.toFixed(1)}px,${Y.toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
-      el.style.opacity = (.3 + front * .7).toFixed(3);
+      // detrás del medallón: se ocultan tras su volumen (y reaparecen al salir por el otro lado)
+      let hide = 0;
+      if (front < .5 && O.coin && el !== document.activeElement) {
+        const d = Math.hypot(X - O.cx, Y - O.cy), half = (el.firstElementChild.offsetWidth || 60) * sc / 2;
+        hide = Math.min(1, Math.max(0, (O.coin + half * .6 - d) / (half * 1.2)));
+      }
+      el.style.opacity = ((.35 + front * .65) * (1 - hide)).toFixed(3);
+      el.style.visibility = hide > .98 ? 'hidden' : '';
       el.style.filter = front < .45 ? `blur(${((.45 - front) * 4).toFixed(2)}px)` : 'none';
       el.style.zIndex = front > .5 ? 2 : 1;
     });
@@ -286,6 +301,7 @@ if (orbit) {
   new IntersectionObserver(([en]) => { O.on = en.isIntersecting; run(O.on); }).observe(hero);
   document.addEventListener('visibilitychange', () => run(O.on));
   addEventListener('resize', () => { placeOrbit(); draw(); });
+  document.addEventListener('nova:layout', () => { placeOrbit(); draw(); });
   O.ang = -Math.PI / 2 + .6;
   placeOrbit();
   draw();
@@ -305,7 +321,7 @@ function endIntro() {
   if (nova) nova.reveal(); else kick();
 }
 if (introState === 'playing') {
-  import('./intro.js?v=20261204f').then(m => m.runIntro({
+  import('./intro.js?v=20261204g').then(m => m.runIntro({
     el: introEl,
     tint: root.dataset.tint || 'hielo',
     onReveal() { introState = 'revealed'; revealHero(60); nova && nova.reveal(); },
@@ -420,7 +436,7 @@ addEventListener('resize', () => {
     const changedW = innerWidth !== vw;
     vw = innerWidth; vh = innerHeight;
     // En móvil la barra del navegador cambia la altura: solo se recoloca si cambia el ancho.
-    if (nova && (changedW || fine)) nova.layout(heroBox());
+    if (nova && (changedW || fine)) { nova.layout(heroBox()); document.dispatchEvent(new Event('nova:layout')); }
     onScroll(true);
   }, 120);
 });
