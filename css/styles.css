@@ -759,3 +759,26 @@ html.warp-in .warp{visibility:visible;clip-path:none;--wx:50%;--wy:50%;-webkit-m
 html.warp-in .warp-txt{animation:warpFly 1s var(--ease-io) both}
 @keyframes warpFly{to{opacity:0;transform:scale(2.4)}}
 @keyframes warpGone{to{visibility:hidden}}
+
+/* --- Mejoras: transición más viva, profundidad en las salas --- */
+.warp:before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at var(--wx,50%) var(--wy,50%),rgba(255,255,255,.07) 0 .6deg,transparent .6deg 7deg);-webkit-mask:radial-gradient(circle at var(--wx,50%) var(--wy,50%),transparent 8vmax,#000 30vmax);mask:radial-gradient(circle at var(--wx,50%) var(--wy,50%),transparent 8vmax,#000 30vmax);transform-origin:var(--wx,50%) var(--wy,50%);opacity:0}
+.warp.is-on:before{animation:warpLines .9s var(--ease) both}
+@keyframes warpLines{0%{opacity:0;transform:scale(.6) rotate(-4deg)}35%{opacity:1}100%{opacity:.35;transform:scale(1.5) rotate(0)}}
+.warp-name.split{background:none;color:inherit;perspective:600px}
+.warp-name.split span{display:inline-block;background:linear-gradient(180deg,#fff 30%,color-mix(in srgb,var(--glow) 75%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent;transform-origin:50% 100%}
+.warp.is-on .warp-txt{animation:warpTxt .9s var(--ease) .05s both}
+.warp.is-on .warp-name.split span{animation:warpLetter .8s var(--ease) both;animation-delay:calc(.1s + var(--l)*32ms)}
+@keyframes warpLetter{from{opacity:0;transform:translateY(.5em) rotateX(-75deg);filter:blur(6px)}}
+.door:active{transform:scale(.97)}
+/* profundidad: el número y el objeto se mueven con el puntero y se alejan al bajar */
+.room-big{translate:calc(var(--px,0)*18px) calc(-50% + var(--py,0)*12px + var(--rp,0)*120px);transition:translate .9s var(--ease)}
+.room-art{translate:calc(var(--px,0)*-30px) calc(var(--py,0)*-20px + var(--rp,0)*-60px);transition:translate .9s var(--ease)}
+.room-art .obj{scale:calc(1 - var(--rp,0)*.25)}
+.room-hero-in{translate:0 calc(var(--rp,0)*-40px);opacity:calc(1 - var(--rp,0)*.9)}
+/* sectores: cada fila se descubre de izquierda a derecha */
+.sector-list li.pre{clip-path:inset(-10% 100% -10% 0);transition:color .6s,transform .8s var(--ease),background-position 1.4s var(--ease),clip-path 1.2s var(--ease) var(--d,0s)}
+.sector-list li.pre.is-in{clip-path:inset(-10% -10% -10% 0)}
+.room-keys{color:var(--muted);font-size:13px}
+.room-keys kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;margin:0 2px;padding:0 6px;border:1px solid var(--line2);border-radius:6px;font:600 12px var(--text);color:var(--muted)}
+.room-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+@media (hover:none),(max-width:760px){.room-keys{display:none}}

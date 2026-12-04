@@ -28,7 +28,7 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=20261204i">
+<link rel="stylesheet" href="css/styles.css?v=20261204j">
 <script>(function(d){d.classList.replace('no-js','js');try{var t=localStorage.getItem('nova-tint');if(t==='agua'||t==='aurora')d.dataset.tint=t}catch(e){}
 /* Llegada desde otra sala: la página se abre como un portal (ver js/main.js, «Transición entre salas») */
 try{if(sessionStorage.getItem('nova-warp')){sessionStorage.removeItem('nova-warp');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('warp-in')}}catch(e){}})(document.documentElement)</script>
@@ -144,7 +144,10 @@ try{if(sessionStorage.getItem('nova-warp')){sessionStorage.removeItem('nova-warp
       <span class="room-next-name">Servicios<span class="room-next-arrow" aria-hidden="true">→</span></span>
       <span class="room-next-art" aria-hidden="true"><span class="door-obj"><span class="obj obj-orb"><i></i><i></i><i></i></span></span></span>
     </a>
-    <a class="room-home" href="./"><span aria-hidden="true">←</span> Volver a la portada</a>
+    <div class="room-foot">
+      <a class="room-home" href="./"><span aria-hidden="true">←</span> Volver a la portada</a>
+      <span class="room-keys" aria-hidden="true">También con las flechas <kbd>←</kbd><kbd>→</kbd></span>
+    </div>
   </div>
 </nav>
 </main>
@@ -166,6 +169,6 @@ try{if(sessionStorage.getItem('nova-warp')){sessionStorage.removeItem('nova-warp
 
 <div class="cursor is-hidden" aria-hidden="true"><span class="cursor-ring"><b class="cursor-label"></b></span><span class="cursor-dot"></span></div>
 
-<script type="module" src="js/main.js?v=20261204i"></script>
+<script type="module" src="js/main.js?v=20261204j"></script>
 </body>
 </html>

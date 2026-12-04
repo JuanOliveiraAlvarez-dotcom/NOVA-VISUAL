@@ -200,7 +200,7 @@ async function startScene() {
   const quality = (mobile || GPU.weak || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js?v=20261204i');
+    const mod = await import('./hero3d.js?v=20261204j');
     nova = mod.createNova({ canvas, quality, reduced, hold: introState === 'playing' });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');
@@ -315,7 +315,7 @@ function endIntro() {
   if (nova) nova.reveal(); else kick();
 }
 if (introState === 'playing') {
-  import('./intro.js?v=20261204i').then(m => m.runIntro({
+  import('./intro.js?v=20261204j').then(m => m.runIntro({
     el: introEl,
     tint: root.dataset.tint || 'hielo',
     onReveal() { introState = 'revealed'; revealHero(60); nova && nova.reveal(); },
@@ -713,18 +713,24 @@ document.addEventListener('pointerover', prefetch, { passive: true });
 document.addEventListener('touchstart', prefetch, { passive: true });
 document.addEventListener('focusin', prefetch);
 let warping = false;
-if (warp && !reduced) document.addEventListener('click', e => {
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || warping) return;
-  const a = e.target.closest('a[href]');
-  const r = roomOf(a);
-  if (!r) return;
-  e.preventDefault();
+// Nombre de la sala letra a letra (cada letra entra con su propio retraso)
+function setWarpName(txt) {
+  const el = $('.warp-name', warp);
+  el.textContent = '';
+  el.classList.add('split');
+  el.setAttribute('aria-label', txt);
+  [...txt].forEach((ch, i) => {
+    const s = document.createElement('span');
+    s.textContent = ch === ' ' ? ' ' : ch;
+    s.style.setProperty('--l', i);
+    el.appendChild(s);
+  });
+}
+function warpTo(url, info, x, y, door) {
+  if (warping) return;
   warping = true;
-  const door = a.closest('.door');
-  const box = (door || a).getBoundingClientRect();
-  const x = e.clientX || box.left + box.width / 2, y = e.clientY || box.top + box.height / 2;
-  $('.warp-num', warp).textContent = r.info[0];
-  $('.warp-name', warp).textContent = r.info[1];
+  $('.warp-num', warp).textContent = info[0];
+  setWarpName(info[1]);
   warp.style.setProperty('--wx', x + 'px');
   warp.style.setProperty('--wy', y + 'px');
   root.classList.toggle('warp-in', false);
@@ -732,8 +738,68 @@ if (warp && !reduced) document.addEventListener('click', e => {
   try { sessionStorage.setItem('nova-warp', '1'); } catch (err) { /* modo privado */ }
   nova && nova.pulse();
   requestAnimationFrame(() => warp.classList.add('is-on'));
-  setTimeout(() => { location.href = r.url; }, door ? 760 : 620);
+  setTimeout(() => { location.href = url; }, door ? 820 : 700);
+}
+if (warp && !reduced) {
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || warping) return;
+    const a = e.target.closest('a[href]');
+    const r = roomOf(a);
+    if (!r) return;
+    e.preventDefault();
+    const door = a.closest('.door');
+    const box = (door || a).getBoundingClientRect();
+    warpTo(r.url, r.info, e.clientX || box.left + box.width / 2, e.clientY || box.top + box.height / 2, door);
+  });
+  // La propia capa ya hace de transición: se evita el fundido del navegador encima
+  addEventListener('pageswap', e => { if (warping && e.viewTransition) e.viewTransition.skipTransition(); });
+}
+// En las salas, ← y → pasan a la sala anterior o siguiente
+const ORDER_ROOMS = ['servicios.html', 'trabajos.html', 'sectores.html', 'proceso.html', 'contacto.html'];
+const here = ORDER_ROOMS.indexOf(location.pathname.split('/').pop());
+if (here > -1) document.addEventListener('keydown', e => {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || menuOpen) return;
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  const cs = $('#case'); if (cs && !cs.hidden) return;
+  const f = ORDER_ROOMS[(here + (e.key === 'ArrowRight' ? 1 : ORDER_ROOMS.length - 1)) % ORDER_ROOMS.length];
+  const url = new URL(f, location.href).href;
+  if (warp && !reduced) warpTo(url, ROOMS[f], e.key === 'ArrowRight' ? vw * .85 : vw * .15, vh / 2, null);
+  else location.href = url;
 });
+
+/* ------------------------------------------------------------------ */
+/* Cabecera de sala: profundidad con el puntero y con el scroll        */
+/* ------------------------------------------------------------------ */
+const roomHero = $('.room-hero');
+if (roomHero && !reduced) {
+  if (fine) roomHero.addEventListener('pointermove', e => {
+    roomHero.style.setProperty('--px', (e.clientX / vw * 2 - 1).toFixed(3));
+    roomHero.style.setProperty('--py', (e.clientY / vh * 2 - 1).toFixed(3));
+  }, { passive: true });
+  let rq = 0;
+  const rs = () => { rq = 0; const k = clamp(scrollY / (roomHero.offsetHeight || vh)); roomHero.style.setProperty('--rp', k.toFixed(3)); };
+  addEventListener('scroll', () => { if (!rq) rq = requestAnimationFrame(rs); }, { passive: true });
+  rs();
+}
+// Sectores: cada fila se descubre de izquierda a derecha, una detrás de otra
+const sectorRows = $$('.rooms .sector-list li');
+if (sectorRows.length && !reduced) {
+  // (se mide con la posición: una fila recortada del todo no cuenta como visible para IntersectionObserver)
+  let pending = sectorRows.slice(), sq = 0;
+  const reveal = () => {
+    sq = 0;
+    let n = 0;
+    pending = pending.filter(li => {
+      if (li.getBoundingClientRect().top > vh * .88) return true;
+      li.style.setProperty('--d', n++ * 90 + 'ms'); li.classList.add('is-in'); return false;
+    });
+    if (!pending.length) removeEventListener('scroll', onRows);
+  };
+  const onRows = () => { if (!sq) sq = requestAnimationFrame(reveal); };
+  sectorRows.forEach(li => li.classList.add('pre'));
+  addEventListener('scroll', onRows, { passive: true });
+  requestAnimationFrame(reveal);
+}
 // Al volver con «atrás» (caché del navegador) la página no debe quedar tapada
 addEventListener('pageshow', e => {
   if (!e.persisted) return;
