@@ -179,7 +179,7 @@ function heroBox() {
   const wide = vw > 1100;
   // En escritorio el objeto ocupa el centro y desborda un poco sobre el titular.
   const gap = bottom - top;
-  const extra = wide ? Math.min(120, vh * .12) : Math.max(60, Math.min(200, 330 - gap));
+  const extra = wide ? Math.min(40, vh * .04) : Math.max(40, Math.min(160, 300 - gap));
   // En móvil la zona crece hacia arriba y hacia abajo: el centro queda entre etiqueta y titular.
   return wide ? { x: 0, y: top, w: vw, h: gap + extra } : { x: 0, y: top - extra * .45, w: vw, h: Math.max(220, gap + extra) };
 }
@@ -207,7 +207,7 @@ async function startScene() {
   const quality = (mobile || GPU.weak || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js?v=20261204d');
+    const mod = await import('./hero3d.js?v=20261204e');
     nova = mod.createNova({ canvas, quality, reduced, hold: introState === 'playing' });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');
@@ -223,6 +223,77 @@ async function startScene() {
 const kick = () => ('requestIdleCallback' in window ? requestIdleCallback(startScene, { timeout: 900 }) : setTimeout(startScene, 200));
 
 /* ------------------------------------------------------------------ */
+/* Órbita de redes: satélites de cristal alrededor de la cinta          */
+/* ------------------------------------------------------------------ */
+const orbit = $('#orbit');
+if (orbit) {
+  const sats = $$('.sat', orbit);
+  const ring = $('.orbit-ring', orbit);
+  const O = { cx: 0, cy: 0, rx: 300, ry: 90, tilt: -.21, ang: 0, speed: .16, target: .16, px: 0, py: 0, on: true, raf: 0, last: 0 };
+  const placeOrbit = () => {
+    const b = heroBox();
+    const hr = hero.getBoundingClientRect();
+    const top = hr.top + scrollY;
+    const wide = vw > 760;
+    O.cx = b.x + b.w / 2;
+    O.cy = b.y + b.h / 2 - top;
+    O.rx = wide ? Math.min(b.w * .3, b.h * .95, 460) : Math.min(vw / 2 - 34, 190);
+    O.ry = O.rx * (wide ? .3 : .34);
+    O.tilt = wide ? -.21 : -.16;
+    orbit.style.setProperty('--ox', O.cx + 'px');
+    orbit.style.setProperty('--oy', O.cy + 'px');
+    orbit.style.setProperty('--orx', O.rx + 'px');
+    orbit.style.setProperty('--ory', O.ry + 'px');
+    orbit.style.setProperty('--otilt', (O.tilt * 180 / Math.PI).toFixed(2) + 'deg');
+  };
+  const draw = () => {
+    const n = sats.length, c = Math.cos(O.tilt), sn = Math.sin(O.tilt);
+    sats.forEach((el, i) => {
+      const a = O.ang + i * Math.PI * 2 / n;
+      const x = Math.cos(a) * O.rx, y = Math.sin(a) * O.ry;
+      const front = (Math.sin(a) + 1) / 2; // 1 = delante (abajo), 0 = detrás (arriba)
+      const X = O.cx + x * c - y * sn + O.px * (8 + front * 14);
+      const Y = O.cy + x * sn + y * c + O.py * (6 + front * 10);
+      const sc = .66 + front * .56;
+      el.style.transform = `translate3d(${X.toFixed(1)}px,${Y.toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
+      el.style.opacity = (.3 + front * .7).toFixed(3);
+      el.style.filter = front < .45 ? `blur(${((.45 - front) * 4).toFixed(2)}px)` : 'none';
+      el.style.zIndex = front > .5 ? 2 : 1;
+    });
+    ring.style.setProperty('--oa', ((O.ang * 180 / Math.PI + 90) % 360).toFixed(1) + 'deg');
+  };
+  const tick = now => {
+    O.raf = requestAnimationFrame(tick);
+    const dt = Math.min((now - (O.last || now)) / 1000, .05);
+    O.last = now;
+    O.speed += (O.target - O.speed) * Math.min(1, dt * 3);
+    O.ang += O.speed * dt;
+    draw();
+  };
+  const run = on => {
+    on = on && !reduced && !document.hidden;
+    if (on && !O.raf) { O.last = 0; O.raf = requestAnimationFrame(tick); }
+    if (!on && O.raf) { cancelAnimationFrame(O.raf); O.raf = 0; }
+  };
+  // Al pasar por encima (o con el teclado) la órbita se frena para poder pulsar
+  sats.forEach(el => {
+    el.addEventListener('pointerenter', () => (O.target = 0));
+    el.addEventListener('pointerleave', () => (O.target = .16));
+    el.addEventListener('focus', () => { O.target = 0; O.speed = 0; });
+    el.addEventListener('blur', () => (O.target = .16));
+  });
+  if (fine) hero.addEventListener('pointermove', e => { O.px = e.clientX / vw * 2 - 1; O.py = e.clientY / vh * 2 - 1; if (reduced) draw(); }, { passive: true });
+  new IntersectionObserver(([en]) => { O.on = en.isIntersecting; run(O.on); }).observe(hero);
+  document.addEventListener('visibilitychange', () => run(O.on));
+  addEventListener('resize', () => { placeOrbit(); draw(); });
+  O.ang = -Math.PI / 2 + .6;
+  placeOrbit();
+  draw();
+  run(true);
+  if (document.fonts) document.fonts.ready.then(() => { placeOrbit(); draw(); });
+}
+
+/* ------------------------------------------------------------------ */
 /* Intro de entrada (solo la primera visita; ver el script del <head>) */
 /* ------------------------------------------------------------------ */
 function endIntro() {
@@ -234,7 +305,7 @@ function endIntro() {
   if (nova) nova.reveal(); else kick();
 }
 if (introState === 'playing') {
-  import('./intro.js?v=20261204d').then(m => m.runIntro({
+  import('./intro.js?v=20261204e').then(m => m.runIntro({
     el: introEl,
     tint: root.dataset.tint || 'hielo',
     onReveal() { introState = 'revealed'; revealHero(60); nova && nova.reveal(); },

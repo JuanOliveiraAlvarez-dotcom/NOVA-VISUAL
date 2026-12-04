@@ -351,7 +351,7 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     anchor.x = (cx / view.w * 2 - 1) * view.halfW;
     anchor.y = (1 - cy / view.h * 2) * view.halfH;
-    const fit = Math.min(box.h * 1.02 / 3.7, box.w * .84 / 4.4) / view.pxPerUnit;
+    const fit = Math.min(box.h / 4.4, box.w * .8 / 3.8) / view.pxPerUnit;
     anchor.s = clamp(fit, .36, 1.05);
     shared.uGlowK.value = 1 / Math.max(.3, anchor.s * anchor.s);
     paintBackdrop();

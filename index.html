@@ -28,13 +28,13 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=20261204d">
+<link rel="stylesheet" href="css/styles.css?v=20261204e">
 <script>(function(d){d.classList.replace('no-js','js');try{var t=localStorage.getItem('nova-tint');if(t==='agua'||t==='aurora')d.dataset.tint=t}catch(e){}
 /* Intro: solo en la primera visita (se repite pasados 30 días), nunca con «reducir movimiento», ahorro de datos o enlaces directos. ?intro la fuerza. */
 try{var f=/[?&]intro\b/.test(location.search),s=+localStorage.getItem('nova-intro')||0,c=navigator.connection||{};
 if(f||(!navigator.webdriver&&!location.hash&&Date.now()-s>2592e6&&!c.saveData&&!matchMedia('(prefers-reduced-motion: reduce)').matches)){d.classList.add('has-intro');localStorage.setItem('nova-intro',Date.now());
 var l=document.createElement('link');l.rel='preload';l.as='image';l.href='assets/img/logo-1024.webp';document.head.appendChild(l);
-l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=20261204d';document.head.appendChild(l)}}catch(e){}})(document.documentElement)</script>
+l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=20261204e';document.head.appendChild(l)}}catch(e){}})(document.documentElement)</script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Organization","name":"NOVA VISUAL","url":"https://novavisual.es/","logo":"https://novavisual.es/assets/img/icon-512.png","email":"novavisual.iaa@gmail.com","description":"Estudio de contenido visual: creación con IA, contenido para redes, branding, campañas y web.","sameAs":["https://www.instagram.com/novavisual_ai/"]}
 </script>
@@ -120,6 +120,23 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
       </div>
     </div>
   </div>
+  <!-- Órbita: redes y contacto girando alrededor de la cinta como satélites.
+       Para añadir otra red (TikTok, LinkedIn, WhatsApp…), copia un <a class="sat"> y cambia enlace, nombre e icono. -->
+  <nav class="orbit" id="orbit" aria-label="Redes y contacto" data-reveal>
+    <span class="orbit-ring" aria-hidden="true"></span>
+    <a class="sat" href="https://www.instagram.com/novavisual_ai/" target="_blank" rel="noopener noreferrer" aria-label="Instagram de NOVA VISUAL (se abre en otra pestaña)">
+      <span class="sat-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.3" cy="6.7" r=".9" class="f"/></svg></span>
+      <span class="sat-label">Instagram<small>@novavisual_ai</small></span>
+    </a>
+    <a class="sat" href="mailto:novavisual.iaa@gmail.com" aria-label="Escribir un email a NOVA VISUAL">
+      <span class="sat-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M4 7.5l8 5.6 8-5.6"/></svg></span>
+      <span class="sat-label">Email<small>novavisual.iaa@gmail.com</small></span>
+    </a>
+    <a class="sat" href="#contacto" aria-label="Ir al formulario de contacto">
+      <span class="sat-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.2v-3.2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" class="d"/></svg></span>
+      <span class="sat-label">Propuesta<small>Cuéntanos tu idea</small></span>
+    </a>
+  </nav>
   <a class="scroll-cue" href="#manifiesto"><span class="sr">Seguir bajando</span><i aria-hidden="true"></i></a>
 </section>
 
@@ -371,6 +388,6 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
 
 <div class="cursor is-hidden" aria-hidden="true"><span class="cursor-ring"><b class="cursor-label"></b></span><span class="cursor-dot"></span></div>
 
-<script type="module" src="js/main.js?v=20261204d"></script>
+<script type="module" src="js/main.js?v=20261204e"></script>
 </body>
 </html>

@@ -443,6 +443,7 @@ section{position:relative}
   .nav-cta{display:none}
   .hero{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
   .hero-top{flex-direction:column;gap:6px}
+  .hero-bottom{margin-top:max(30svh,200px)}
   .hero-tag-r{display:none}
   .hero-title{font-size:clamp(44px,13.4vw,72px);max-width:none}
   .hero-side{gap:18px}
@@ -596,3 +597,25 @@ html.has-intro .intro.gl{background:transparent}
 .form:before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;background:conic-gradient(from var(--a),transparent 0 70%,color-mix(in srgb,var(--glow) 80%,transparent) 82%,#fff 86%,transparent 92%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 @media (prefers-reduced-motion:no-preference){.form:before{animation:formLight 7s linear infinite}}
 @keyframes formLight{to{--a:360deg}}
+
+/* =====================================================================
+   Órbita de redes alrededor de la cinta (portada)
+   ===================================================================== */
+.orbit{position:absolute;inset:0;z-index:2;pointer-events:none}
+.orbit-ring{position:absolute;left:var(--ox,50%);top:var(--oy,40%);width:calc(var(--orx,300px)*2);height:calc(var(--ory,90px)*2);margin:calc(var(--ory,90px)*-1) 0 0 calc(var(--orx,300px)*-1);border-radius:50%;transform:rotate(var(--otilt,-12deg));border:1px solid transparent;border-width:1.5px;background:linear-gradient(180deg,rgba(255,255,255,.05),color-mix(in srgb,var(--glow) 80%,#fff) 90%) border-box;-webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0);opacity:1;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--glow) 70%,transparent))}
+.orbit-ring:after{content:"";position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(from var(--oa,0deg),transparent 0 80%,color-mix(in srgb,var(--glow) 90%,#fff) 96%,transparent);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));filter:blur(.6px)}
+.sat{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:12px;will-change:transform,opacity;outline:none}
+.sat-orb{position:relative;display:grid;place-items:center;width:var(--sat,74px);aspect-ratio:1;margin:calc(var(--sat,74px)/-2) 0 0 calc(var(--sat,74px)/-2);border-radius:50%;color:#fff;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55),rgba(255,255,255,.08) 34%,transparent 60%),radial-gradient(circle at 70% 85%,color-mix(in srgb,var(--glow) 45%,transparent),transparent 60%),conic-gradient(from var(--oa,0deg),color-mix(in srgb,var(--glow) 30%,transparent),color-mix(in srgb,var(--glow2) 30%,transparent),color-mix(in srgb,var(--glow) 30%,transparent)),rgba(10,14,20,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 -12px 24px -8px color-mix(in srgb,var(--glow2) 70%,transparent),inset 0 10px 18px -10px rgba(255,255,255,.6),0 18px 44px -12px rgba(0,0,0,.85),0 0 46px -4px color-mix(in srgb,var(--glow) 70%,transparent);transition:transform .6s var(--ease),box-shadow .6s}
+.sat-orb:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid color-mix(in srgb,var(--glow) 40%,transparent);opacity:0;transform:scale(.85);transition:opacity .5s,transform .7s var(--ease)}
+.sat svg{width:44%;height:44%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--glow) 70%,transparent))}
+.sat svg .f{fill:currentColor;stroke:none}
+.sat svg .d{stroke-width:2.6}
+.sat-label{display:grid;gap:2px;padding:9px 14px;border-radius:14px;background:rgba(8,10,14,.82);border:1px solid var(--line2);font:600 13px/1.2 var(--display);letter-spacing:.02em;white-space:nowrap;opacity:0;transform:translateX(-8px);transition:opacity .4s,transform .5s var(--ease);pointer-events:none}
+.sat-label small{font:400 12px/1.2 var(--text);color:var(--muted);letter-spacing:0}
+.sat:hover .sat-orb,.sat:focus-visible .sat-orb{transform:scale(1.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 0 50px -4px color-mix(in srgb,var(--glow) 85%,transparent)}
+.sat:hover .sat-orb:after,.sat:focus-visible .sat-orb:after{opacity:1;transform:none}
+.sat:hover .sat-label,.sat:focus-visible .sat-label{opacity:1;transform:none}
+.sat:focus-visible .sat-orb{outline:2px solid var(--glow);outline-offset:6px}
+@media (max-width:760px){.orbit{--sat:52px}.sat-label{display:none}}
+.orbit:before{content:"";position:absolute;left:var(--ox,50%);top:var(--oy,40%);width:calc(var(--orx,300px)*2.36);height:calc(var(--ory,90px)*2.36);margin:calc(var(--ory,90px)*-1.18) 0 0 calc(var(--orx,300px)*-1.18);border-radius:50%;transform:rotate(calc(var(--otilt,-12deg) * -.6));border:1px dashed rgba(255,255,255,.07);pointer-events:none}
+.sat-orb:before{content:"";position:absolute;left:50%;top:100%;width:2px;height:calc(var(--sat,74px)*.9);margin-left:-1px;background:linear-gradient(color-mix(in srgb,var(--glow) 60%,transparent),transparent);opacity:.35;filter:blur(1px);transform-origin:50% 0;transform:rotate(calc(var(--otilt,-12deg) + 90deg));pointer-events:none;display:none}
