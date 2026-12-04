@@ -195,23 +195,21 @@ export function runIntro({ el, tint = 'hielo', onReveal, onDone }) {
     else finish();
   }
   const onKey = e => { if (['Escape', 'Enter', ' ', 'ArrowDown', 'PageDown', 'End'].includes(e.key)) { if (e.key === ' ' || e.key.startsWith('Arrow') || e.key.startsWith('Page')) e.preventDefault(); skip(); } };
-  const onWheel = () => skip();
   const onPtr = e => {
     if (e.pointerType === 'touch') return;
     ptr.tx = e.clientX / innerWidth * 2 - 1;
     ptr.ty = e.clientY / innerHeight * 2 - 1;
   };
   skipBtn && skipBtn.addEventListener('click', e => { e.stopPropagation(); skip(); });
-  el.addEventListener('click', skip);
   addEventListener('keydown', onKey);
-  addEventListener('wheel', onWheel, { passive: true });
-  addEventListener('touchmove', onWheel, { passive: true });
+  // Mientras dura la intro no se desplaza la página (solo se sale con el botón o el teclado)
+  const html = document.documentElement, prevOverflow = html.style.overflow;
+  html.style.overflow = 'hidden';
   addEventListener('pointermove', onPtr, { passive: true });
   addEventListener('resize', resize);
   function off() {
     removeEventListener('keydown', onKey);
-    removeEventListener('wheel', onWheel);
-    removeEventListener('touchmove', onWheel);
+    html.style.overflow = prevOverflow;
     removeEventListener('pointermove', onPtr);
     removeEventListener('resize', resize);
   }

@@ -48,7 +48,7 @@ npx esbuild@0.28.2 tools/three-entry.js --bundle --format=esm --minify --legal-c
 
 - El logo oficial es `assets/img/logo.webp` (insignia circular). De él salen `logo-96.webp` (navegación), `logo-480.webp` (póster y páginas secundarias), `logo-1024.webp` (textura de la intro) y los iconos (`favicon-32/48.png`, `apple-touch-icon.png`, `icon-192/512.png`).
 - La intro sale cada vez que se carga la portada. No aparece con «reducir movimiento», con ahorro de datos ni al entrar por un enlace directo (`#...`).
-- Se puede saltar con el botón «Saltar intro», con un clic o toque, con la rueda del ratón o con Esc / Enter / espacio.
+- Se puede saltar con el botón «Saltar intro» o con Esc / Enter / espacio. Mientras dura, la página no se desplaza.
 - Es un único shader WebGL sin three.js (~6 KB): mientras tanto la escena 3D de la portada se prepara detrás. Si WebGL o el logo tardan, hay una versión CSS; y en el peor caso la intro se retira sola.
 - `?intro` la fuerza siempre. Para revisar un instante concreto: `?intro&introt=2.5` (segundos).
 

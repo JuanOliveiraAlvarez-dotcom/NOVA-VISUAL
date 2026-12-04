@@ -546,7 +546,7 @@ section{position:relative}
    ===================================================================== */
 @property --ir{syntax:"<length>";inherits:false;initial-value:0px}
 .intro{display:none}
-html.has-intro .intro{display:block;position:fixed;inset:0;z-index:300;background:var(--bg);overflow:hidden;contain:strict;cursor:pointer;animation:introSafe .5s 10s forwards}
+html.has-intro .intro{display:block;position:fixed;inset:0;z-index:300;background:var(--bg);overflow:hidden;contain:strict;animation:introSafe .5s 10s forwards}
 @keyframes introSafe{to{opacity:0;visibility:hidden}}
 html.has-intro .cursor{display:none}
 .intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0}
