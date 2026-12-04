@@ -72,7 +72,7 @@ const introEl = $('#intro');
 let introState = root.classList.contains('has-intro') && introEl ? 'playing' : 'none';
 let heroShown = false;
 function revealHero(delay) {
-  if (heroShown) return;
+  if (heroShown || !hero) return;
   heroShown = true;
   setTimeout(() => $$('[data-reveal],[data-split]', hero).forEach(el => el.classList.add('is-in')), delay);
 }
@@ -105,14 +105,6 @@ $$('.num[data-to]').forEach(el => { if (!reduced) el.textContent = '0'; numIO.ob
 const nav = $('#nav');
 const progress = $('#progress');
 let lastY = scrollY;
-const navLinks = $$('.nav-links a');
-const sectIO = new IntersectionObserver(entries => {
-  entries.forEach(en => {
-    if (!en.isIntersecting) return;
-    navLinks.forEach(a => a.classList.toggle('is-current', a.getAttribute('href') === '#' + en.target.id));
-  });
-}, { rootMargin: '-45% 0px -50% 0px' });
-['servicios', 'trabajos', 'sectores', 'proceso', 'contacto'].forEach(id => { const s = document.getElementById(id); if (s) sectIO.observe(s); });
 
 /* ------------------------------------------------------------------ */
 /* Menú a pantalla completa                                            */
@@ -174,6 +166,7 @@ const stage = $('#stage');
 const canvas = $('#nova3d');
 const heroTop = $('.hero-top'), heroBottom = $('.hero-bottom');
 function heroBox() {
+  if (!heroTop || !heroBottom) return { x: 0, y: 0, w: vw, h: vh };
   const top = heroTop.getBoundingClientRect().bottom + scrollY;
   const bottom = heroBottom.getBoundingClientRect().top + scrollY;
   const wide = vw > 1100;
@@ -202,12 +195,12 @@ const GPU = (() => {
 function webglOK() { return GPU.ok; }
 async function startScene() {
   const conn = navigator.connection || {};
-  if (conn.saveData || !webglOK()) return;
+  if (!canvas || conn.saveData || !webglOK()) return;
   const mobile = mq('(max-width: 760px)').matches || mq('(pointer: coarse)').matches;
   const quality = (mobile || GPU.weak || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js?v=20261204h');
+    const mod = await import('./hero3d.js?v=20261204i');
     nova = mod.createNova({ canvas, quality, reduced, hold: introState === 'playing' });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');
@@ -226,7 +219,7 @@ const kick = () => ('requestIdleCallback' in window ? requestIdleCallback(startS
 /* Órbita de redes: satélites de cristal alrededor de la cinta          */
 /* ------------------------------------------------------------------ */
 const orbit = $('#orbit');
-if (orbit) {
+if (orbit && hero) {
   const sats = $$('.sat', orbit);
   const ring = $('.orbit-ring', orbit);
   const O = { cx: 0, cy: 0, rx: 300, ry: 90, tilt: -.21, ang: 0, speed: .16, target: .16, px: 0, py: 0, on: true, raf: 0, last: 0 };
@@ -322,7 +315,7 @@ function endIntro() {
   if (nova) nova.reveal(); else kick();
 }
 if (introState === 'playing') {
-  import('./intro.js?v=20261204h').then(m => m.runIntro({
+  import('./intro.js?v=20261204i').then(m => m.runIntro({
     el: introEl,
     tint: root.dataset.tint || 'hielo',
     onReveal() { introState = 'revealed'; revealHero(60); nova && nova.reveal(); },
@@ -330,10 +323,10 @@ if (introState === 'playing') {
   })).catch(endIntro);
   // Red de seguridad: pase lo que pase, la intro no bloquea la web
   setTimeout(endIntro, 9000);
-} else if (document.readyState === 'complete') kick(); else addEventListener('load', kick, { once: true });
+} else if (canvas) { if (document.readyState === 'complete') kick(); else addEventListener('load', kick, { once: true }); }
 
 // Tocar la portada agita el líquido
-hero.addEventListener('pointerdown', e => { if (!e.target.closest('a,button')) nova && nova.pulse(); });
+hero && hero.addEventListener('pointerdown', e => { if (!e.target.closest('a,button')) nova && nova.pulse(); });
 
 /* ------------------------------------------------------------------ */
 /* Bucle de scroll                                                     */
@@ -356,7 +349,7 @@ function onScroll(force) {
     ticking = false;
     const y = scrollY;
     const max = document.documentElement.scrollHeight - vh;
-    progress.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0);
+    progress && progress.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0);
     // La insignia de la navegación gira con el scroll, como un disco
     navMark && navMark.style.setProperty('--spin', (y * .045).toFixed(1) + 'deg');
 
@@ -369,7 +362,7 @@ function onScroll(force) {
     lastY = y;
 
     // Portada y manifiesto → escena 3D
-    const heroP = clamp(y / (hero.offsetHeight || vh));
+    const heroP = hero ? clamp(y / (hero.offsetHeight || vh)) : 1;
     let storyP = 0, stageO = 1;
     if (track) {
       const r = track.getBoundingClientRect();
@@ -380,12 +373,14 @@ function onScroll(force) {
       mWords.forEach((w, i) => w.classList.toggle('on', i < on));
       stageO = clamp((r.bottom - vh * .35) / (vh * .5));
     }
-    stage.style.setProperty('--stage-o', stageO.toFixed(3));
-    const visible = stageO > .001;
-    if (visible !== stageOn) {
-      stageOn = visible;
-      stage.style.setProperty('--stage-v', visible ? 'visible' : 'hidden');
-      nova && nova.setActive(visible);
+    if (stage) {
+      stage.style.setProperty('--stage-o', stageO.toFixed(3));
+      const visible = stageO > .001;
+      if (visible !== stageOn) {
+        stageOn = visible;
+        stage.style.setProperty('--stage-v', visible ? 'visible' : 'hidden');
+        nova && nova.setActive(visible);
+      }
     }
     nova && nova.setScroll(heroP, storyP);
 
@@ -447,7 +442,7 @@ onScroll(true);
 /* Animaciones CSS de las tarjetas: solo cuando se ven                 */
 /* ------------------------------------------------------------------ */
 const cardIO = new IntersectionObserver(es => es.forEach(en => en.target.classList.toggle('in-view', en.isIntersecting)), { rootMargin: '10% 0px' });
-cards.forEach(c => cardIO.observe(c));
+$$('.card,.door,.room-art,.room-next-art').forEach(c => cardIO.observe(c));
 
 /* ------------------------------------------------------------------ */
 /* Puntero: cursor propio, botones magnéticos, luz en tarjetas         */
@@ -515,7 +510,7 @@ if (fine) {
   }));
 
   // La luz de la portada sigue al puntero
-  hero.addEventListener('pointermove', e => {
+  hero && hero.addEventListener('pointermove', e => {
     hero.style.setProperty('--hx', (e.clientX / innerWidth * 100).toFixed(1) + '%');
     hero.style.setProperty('--hy', (e.clientY / innerHeight * 100).toFixed(1) + '%');
   }, { passive: true });
@@ -537,102 +532,99 @@ const PROJECTS = {
   iron: { title: 'IRON MADRID', cat: 'Fitness · Concepto', desc: 'Una identidad visual cruda, humana y real para un espacio de entrenamiento.', imgs: [img('iron-1', 1200, 1200), img('iron-2', 1200, 1200), img('iron-3', 1200, 1141)] },
   homes: { title: 'NOVA HOMES', cat: 'Inmobiliaria · Concepto', desc: 'Una propuesta limpia y sofisticada para presentar propiedades y marca.', imgs: [img('homes-1', 1200, 1141), img('homes-2', 1200, 1141), img('homes-3', 1200, 1141)] }
 };
-const ORDER = Object.keys(PROJECTS);
-const caseEl = $('#case'), caseScroll = $('#caseScroll'), gallery = $('#caseGallery');
-let current = null, opener = null, pushed = false, closing = false;
-const galleryIO = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); galleryIO.unobserve(en.target); } }), { root: caseScroll, threshold: .08 });
+const caseEl = $('#case');
+if (caseEl) {
+  const ORDER = Object.keys(PROJECTS);
+  const caseScroll = $('#caseScroll'), gallery = $('#caseGallery');
+  let current = null, opener = null, pushed = false, closing = false;
+  const galleryIO = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); galleryIO.unobserve(en.target); } }), { root: caseScroll, threshold: .08 });
 
-function fillCase(id) {
-  const p = PROJECTS[id];
-  current = id;
-  $('#caseCat').textContent = p.cat;
-  $('#case-title').textContent = p.title;
-  $('#caseDesc').textContent = p.desc;
-  $('#caseMeta').textContent = `${p.imgs.length} imágenes · Selección completa`;
-  gallery.innerHTML = p.imgs.map((im, i) =>
-    `<figure><img src="${im.src}" width="${im.w}" height="${im.h}" alt="${p.title} — imagen ${i + 1} de ${p.imgs.length}" ${i > 1 ? 'loading="lazy"' : ''} decoding="async"></figure>`).join('');
-  $$('figure', gallery).forEach(f => galleryIO.observe(f));
-  const next = ORDER[(ORDER.indexOf(id) + 1) % ORDER.length];
-  $('#caseNextName').textContent = PROJECTS[next].title;
-  caseScroll.scrollTop = 0;
-}
-function insetsFrom(el) {
-  const r = el ? el.getBoundingClientRect() : { top: vh / 2, left: vw / 2, right: vw / 2, bottom: vh / 2 };
-  caseEl.style.setProperty('--ct', Math.max(0, r.top) + 'px');
-  caseEl.style.setProperty('--cl', Math.max(0, r.left) + 'px');
-  caseEl.style.setProperty('--cr', Math.max(0, vw - r.right) + 'px');
-  caseEl.style.setProperty('--cb', Math.max(0, vh - r.bottom) + 'px');
-}
-function openCase(id, from, push) {
-  if (!PROJECTS[id]) return;
-  if (current && !caseEl.hidden && !closing) { fillCase(id); return; }
-  if (closing) return;
-  opener = from || null;
-  fillCase(id);
-  insetsFrom(from && $('.project-media', from));
-  caseEl.hidden = false;
-  document.body.classList.add('is-locked');
-  void caseEl.offsetWidth;
-  caseEl.classList.add('is-open');
-  if (push) { history.pushState({ nova: id }, '', '#proyecto-' + id); pushed = true; }
-  setTimeout(() => $('.case-close').focus({ preventScroll: true }), reduced ? 0 : 450);
-}
-function closeCase(after) {
-  if (caseEl.hidden || closing) return;
-  closing = true;
-  const card = opener || $(`.project[data-project="${current}"]`);
-  const media = card && $('.project-media', card);
-  const r = media && media.getBoundingClientRect();
-  insetsFrom(r && r.bottom > 0 && r.top < vh ? media : null);
-  caseEl.classList.remove('is-open');
-  document.body.classList.remove('is-locked');
-  const done = () => { closing = false; caseEl.hidden = true; current = null; card && card.focus({ preventScroll: true }); after && after(); };
-  reduced ? done() : setTimeout(done, 900);
-}
-function requestClose(after) {
-  if (pushed && history.state && history.state.nova) { pushed = false; history.back(); closeCase(after); }
-  else { closeCase(after); history.replaceState(null, '', location.pathname + location.search); }
-}
-$$('.project[data-project]').forEach(card => card.addEventListener('click', e => {
-  e.preventDefault();
-  openCase(card.dataset.project, card, true);
-}));
-$('.case-close').addEventListener('click', () => requestClose());
-$('#caseNext').addEventListener('click', () => {
-  const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length];
-  caseScroll.style.opacity = '0';
-  setTimeout(() => {
-    fillCase(next);
-    if (pushed) history.replaceState({ nova: next }, '', '#proyecto-' + next);
-    opener = $(`.project[data-project="${next}"]`);
-    caseScroll.style.transition = 'opacity .5s'; caseScroll.style.opacity = '1';
-    $('.case-close').focus({ preventScroll: true });
-  }, reduced ? 0 : 250);
-});
-$('#caseCta').addEventListener('click', e => {
-  e.preventDefault();
-  const go = () => document.getElementById('contacto').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-  if (pushed) { pushed = false; closeCase(go); history.replaceState(null, '', '#contacto'); }
-  else { closeCase(go); }
-});
-addEventListener('popstate', () => {
-  const m = location.hash.match(/^#proyecto-(\w+)/);
-  if (m && PROJECTS[m[1]]) openCase(m[1], $(`.project[data-project="${m[1]}"]`), false);
-  else if (!caseEl.hidden) { pushed = false; closeCase(); }
-});
-document.addEventListener('keydown', e => {
-  if (caseEl.hidden) return;
-  if (e.key === 'Escape') requestClose();
-  if (e.key === 'Tab') {
-    const f = $$('button,a[href]', caseEl);
-    const i = f.indexOf(document.activeElement);
-    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
-    else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  function fillCase(id) {
+    const p = PROJECTS[id];
+    current = id;
+    $('#caseCat').textContent = p.cat;
+    $('#case-title').textContent = p.title;
+    $('#caseDesc').textContent = p.desc;
+    $('#caseMeta').textContent = `${p.imgs.length} imágenes · Selección completa`;
+    gallery.innerHTML = p.imgs.map((im, i) =>
+      `<figure><img src="${im.src}" width="${im.w}" height="${im.h}" alt="${p.title} — imagen ${i + 1} de ${p.imgs.length}" ${i > 1 ? 'loading="lazy"' : ''} decoding="async"></figure>`).join('');
+    $$('figure', gallery).forEach(f => galleryIO.observe(f));
+    const next = ORDER[(ORDER.indexOf(id) + 1) % ORDER.length];
+    $('#caseNextName').textContent = PROJECTS[next].title;
+    caseScroll.scrollTop = 0;
   }
-});
-// Enlace directo a un proyecto (novavisual.es/#proyecto-brasa)
-const deep = location.hash.match(/^#proyecto-(\w+)/);
-if (deep && PROJECTS[deep[1]]) openCase(deep[1], null, false);
+  function insetsFrom(el) {
+    const r = el ? el.getBoundingClientRect() : { top: vh / 2, left: vw / 2, right: vw / 2, bottom: vh / 2 };
+    caseEl.style.setProperty('--ct', Math.max(0, r.top) + 'px');
+    caseEl.style.setProperty('--cl', Math.max(0, r.left) + 'px');
+    caseEl.style.setProperty('--cr', Math.max(0, vw - r.right) + 'px');
+    caseEl.style.setProperty('--cb', Math.max(0, vh - r.bottom) + 'px');
+  }
+  function openCase(id, from, push) {
+    if (!PROJECTS[id]) return;
+    if (current && !caseEl.hidden && !closing) { fillCase(id); return; }
+    if (closing) return;
+    opener = from || null;
+    fillCase(id);
+    insetsFrom(from && $('.project-media', from));
+    caseEl.hidden = false;
+    document.body.classList.add('is-locked');
+    void caseEl.offsetWidth;
+    caseEl.classList.add('is-open');
+    if (push) { history.pushState({ nova: id }, '', '#proyecto-' + id); pushed = true; }
+    setTimeout(() => $('.case-close').focus({ preventScroll: true }), reduced ? 0 : 450);
+  }
+  function closeCase(after) {
+    if (caseEl.hidden || closing) return;
+    closing = true;
+    const card = opener || $(`.project[data-project="${current}"]`);
+    const media = card && $('.project-media', card);
+    const r = media && media.getBoundingClientRect();
+    insetsFrom(r && r.bottom > 0 && r.top < vh ? media : null);
+    caseEl.classList.remove('is-open');
+    document.body.classList.remove('is-locked');
+    const done = () => { closing = false; caseEl.hidden = true; current = null; card && card.focus({ preventScroll: true }); after && after(); };
+    reduced ? done() : setTimeout(done, 900);
+  }
+  function requestClose(after) {
+    if (pushed && history.state && history.state.nova) { pushed = false; history.back(); closeCase(after); }
+    else { closeCase(after); history.replaceState(null, '', location.pathname + location.search); }
+  }
+  $$('.project[data-project]').forEach(card => card.addEventListener('click', e => {
+    e.preventDefault();
+    openCase(card.dataset.project, card, true);
+  }));
+  $('.case-close').addEventListener('click', () => requestClose());
+  $('#caseNext').addEventListener('click', () => {
+    const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length];
+    caseScroll.style.opacity = '0';
+    setTimeout(() => {
+      fillCase(next);
+      if (pushed) history.replaceState({ nova: next }, '', '#proyecto-' + next);
+      opener = $(`.project[data-project="${next}"]`);
+      caseScroll.style.transition = 'opacity .5s'; caseScroll.style.opacity = '1';
+      $('.case-close').focus({ preventScroll: true });
+    }, reduced ? 0 : 250);
+  });
+  addEventListener('popstate', () => {
+    const m = location.hash.match(/^#proyecto-(\w+)/);
+    if (m && PROJECTS[m[1]]) openCase(m[1], $(`.project[data-project="${m[1]}"]`), false);
+    else if (!caseEl.hidden) { pushed = false; closeCase(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (caseEl.hidden) return;
+    if (e.key === 'Escape') requestClose();
+    if (e.key === 'Tab') {
+      const f = $$('button,a[href]', caseEl);
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+  // Enlace directo a un proyecto (novavisual.es/trabajos.html#proyecto-brasa)
+  const deep = location.hash.match(/^#proyecto-(\w+)/);
+  if (deep && PROJECTS[deep[1]]) openCase(deep[1], null, false);
+}
 
 /* ------------------------------------------------------------------ */
 /* Formulario (FormSubmit): validación en español y sin envíos dobles   */
@@ -644,10 +636,9 @@ if (form) {
   const services = $('#f-servicios');
   const syncServices = () => { services.value = pickBoxes.filter(b => b.checked).map(b => b.value).join(', '); };
   pickBoxes.forEach(b => b.addEventListener('change', syncServices));
-  $$('[data-pick]').forEach(a => a.addEventListener('click', () => {
-    const box = pickBoxes.find(b => b.value === a.dataset.pick);
-    if (box) { box.checked = true; syncServices(); }
-  }));
+  const pre = new URLSearchParams(location.search).get('servicio');
+  const preBox = pre && pickBoxes.find(b => b.value === pre);
+  if (preBox) { preBox.checked = true; syncServices(); }
 
   const rules = [
     ['f-nombre', 'e-nombre', el => el.value.trim() ? '' : 'Escribe tu nombre.'],
@@ -681,3 +672,77 @@ if (form) {
     btn.disabled = false; $('span', btn).textContent = 'Solicitar propuesta';
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* Puertas de la portada: aparecen escalonadas al entrar en pantalla   */
+/* ------------------------------------------------------------------ */
+const doorList = $('.door-list');
+if (doorList) {
+  const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { doorList.classList.add('is-in'); io.disconnect(); } }, { threshold: .12 });
+  io.observe(doorList);
+}
+
+/* ------------------------------------------------------------------ */
+/* Transición entre salas: el cristal se abre desde el punto pulsado,  */
+/* aparece el nombre de la sala y la página nueva se abre como portal  */
+/* (ver el script del <head> de cada página y .warp en styles.css).    */
+/* ------------------------------------------------------------------ */
+const ROOMS = { 'servicios.html': ['01', 'Servicios'], 'trabajos.html': ['02', 'Trabajos'], 'sectores.html': ['03', 'Sectores'], 'proceso.html': ['04', 'Proceso'], 'contacto.html': ['05', 'Contacto'], '': ['', 'NOVA VISUAL'], 'index.html': ['', 'NOVA VISUAL'] };
+const warp = $('#warp');
+const roomOf = a => {
+  if (!a || a.target || a.hasAttribute('download')) return null;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin) return null;
+  const file = u.pathname.split('/').pop();
+  if (!(file in ROOMS)) return null;
+  // mismo documento (solo cambia el #): sin transición
+  if (u.pathname === location.pathname && u.search === location.search) return null;
+  return { url: u.href, info: ROOMS[file] };
+};
+// La sala siguiente se descarga al pasar por encima: al pulsar ya está lista
+const prefetched = new Set();
+const prefetch = e => {
+  const r = roomOf(e.target.closest && e.target.closest('a[href]'));
+  if (!r) return;
+  const url = r.url.split('#')[0];
+  if (prefetched.has(url)) return;
+  prefetched.add(url);
+  const l = document.createElement('link'); l.rel = 'prefetch'; l.href = url; document.head.appendChild(l);
+};
+document.addEventListener('pointerover', prefetch, { passive: true });
+document.addEventListener('touchstart', prefetch, { passive: true });
+document.addEventListener('focusin', prefetch);
+let warping = false;
+if (warp && !reduced) document.addEventListener('click', e => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || warping) return;
+  const a = e.target.closest('a[href]');
+  const r = roomOf(a);
+  if (!r) return;
+  e.preventDefault();
+  warping = true;
+  const door = a.closest('.door');
+  const box = (door || a).getBoundingClientRect();
+  const x = e.clientX || box.left + box.width / 2, y = e.clientY || box.top + box.height / 2;
+  $('.warp-num', warp).textContent = r.info[0];
+  $('.warp-name', warp).textContent = r.info[1];
+  warp.style.setProperty('--wx', x + 'px');
+  warp.style.setProperty('--wy', y + 'px');
+  root.classList.toggle('warp-in', false);
+  if (door) door.classList.add('is-opening');
+  try { sessionStorage.setItem('nova-warp', '1'); } catch (err) { /* modo privado */ }
+  nova && nova.pulse();
+  requestAnimationFrame(() => warp.classList.add('is-on'));
+  setTimeout(() => { location.href = r.url; }, door ? 760 : 620);
+});
+// Al volver con «atrás» (caché del navegador) la página no debe quedar tapada
+addEventListener('pageshow', e => {
+  if (!e.persisted) return;
+  warping = false;
+  if (warp) warp.classList.toggle('is-on', false);
+  root.classList.toggle('warp-in', false);
+  $$('.door.is-opening').forEach(d => d.classList.toggle('is-opening', false));
+  try { sessionStorage.setItem('nova-warp', ''); } catch (err) { /* modo privado */ }
+  if (menuOpen) setMenu(false, false);
+});
+// La llegada por portal termina sola; luego se retira la capa
+if (root.classList.contains('warp-in')) setTimeout(() => root.classList.toggle('warp-in', false), 1500);

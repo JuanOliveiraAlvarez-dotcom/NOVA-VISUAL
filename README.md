@@ -5,7 +5,12 @@ Web estática de NOVA VISUAL, publicada con GitHub Pages en https://novavisual.e
 ## Estructura
 
 ```
-index.html            Página principal (solo contenido HTML)
+index.html            Portada: logo 3D, manifiesto y las cinco «puertas» a las salas
+servicios.html        Sala 01 · Servicios (las tarjetas llevan a contacto.html?servicio=…)
+trabajos.html         Sala 02 · Trabajos y vista de proyecto
+sectores.html         Sala 03 · Sectores
+proceso.html          Sala 04 · Proceso
+contacto.html         Sala 05 · Contacto y formulario
 gracias.html          Página tras enviar el formulario (FormSubmit redirige aquí)
 privacidad.html       Política de privacidad (enlazada desde el formulario)
 404.html              Página de error con la identidad de la marca (GitHub Pages la usa sola)
@@ -47,10 +52,18 @@ npx esbuild@0.28.2 tools/three-entry.js --bundle --format=esm --minify --legal-c
 ## Logo e intro de entrada
 
 - El logo oficial es `assets/img/logo.webp` (insignia circular). De él salen `logo-96.webp` (navegación), `logo-480.webp` (póster y páginas secundarias), `logo-1024.webp` (textura de la intro) y los iconos (`favicon-32/48.png`, `apple-touch-icon.png`, `icon-192/512.png`).
-- La intro sale cada vez que se carga la portada. No aparece con «reducir movimiento», con ahorro de datos ni al entrar por un enlace directo (`#...`).
+- La intro sale cada vez que se entra en la portada. No aparece con «reducir movimiento», con ahorro de datos ni al volver a la portada desde una sala.
 - Se puede saltar con el botón «Saltar intro» o con Esc / Enter / espacio. Mientras dura, la página no se desplaza.
 - Es un único shader WebGL sin three.js (~6 KB): mientras tanto la escena 3D de la portada se prepara detrás. Si WebGL o el logo tardan, hay una versión CSS; y en el peor caso la intro se retira sola.
 - `?intro` la fuerza siempre. Para revisar un instante concreto: `?intro&introt=2.5` (segundos).
+
+## Salas y transición entre páginas
+
+- Cada sección es una página propia («sala»). Todas comparten cabecera, menú, pie y `js/main.js`; la sala actual se marca con `aria-current="page"`.
+- Al pulsar un enlace a otra sala, el cristal se abre desde el punto pulsado y aparece el nombre de la sala (`#warp`); la página nueva se abre como un portal (clase `warp-in`, puesta por el script del `<head>`). La sala se descarga al pasar el ratón por encima, para que la espera no se note.
+- Con «reducir movimiento» no hay transición: los enlaces funcionan como siempre.
+- Los enlaces antiguos siguen funcionando: `novavisual.es/#servicios` lleva a `servicios.html` y `#proyecto-…` a `trabajos.html#proyecto-…`.
+- Para añadir texto a una sala, se edita su página directamente (no hay plantillas ni compilación).
 
 ## Formulario
 
@@ -58,7 +71,7 @@ Se envía con formsubmit.co a `novavisual.iaa@gmail.com` y redirige a `gracias.h
 
 ## Enlaces directos a proyectos
 
-`https://novavisual.es/#proyecto-brasa`, `#proyecto-iron` y `#proyecto-homes` abren directamente la vista del proyecto. El botón «atrás» del navegador la cierra.
+`https://novavisual.es/trabajos.html#proyecto-brasa`, `#proyecto-iron` y `#proyecto-homes` abren directamente la vista del proyecto. El botón «atrás» del navegador la cierra.
 
 ## Publicar
 

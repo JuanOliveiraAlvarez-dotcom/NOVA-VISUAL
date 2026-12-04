@@ -28,13 +28,18 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=20261204h">
+<link rel="stylesheet" href="css/styles.css?v=20261204i">
 <script>(function(d){d.classList.replace('no-js','js');try{var t=localStorage.getItem('nova-tint');if(t==='agua'||t==='aurora')d.dataset.tint=t}catch(e){}
-/* Intro: sale en cada carga de la portada, salvo con «reducir movimiento», ahorro de datos o enlaces directos a un proyecto (#proyecto-...). ?intro la fuerza. */
+/* Enlaces antiguos a secciones: cada sección es ahora una sala propia */
+var h=location.hash,m=/^#(servicios|trabajos|sectores|proceso|contacto)$/.exec(h);if(m){location.replace(m[1]+'.html');return}if(/^#proyecto-\w+$/.test(h)){location.replace('trabajos.html'+h);return}
+/* Al volver desde una sala no se repite la intro: la portada se abre como un portal */
+var w=0,rm=matchMedia('(prefers-reduced-motion: reduce)').matches;try{w=sessionStorage.getItem('nova-warp');sessionStorage.removeItem('nova-warp');if(w&&!rm)d.classList.add('warp-in')}catch(e){}
+var nv=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(nv&&nv.type==='back_forward')w=1;
+/* Intro: sale en cada visita a la portada, salvo con «reducir movimiento», ahorro de datos o al volver desde una sala. ?intro la fuerza. */
 try{var f=/[?&]intro\b/.test(location.search),c=navigator.connection||{};
-if(f||(!navigator.webdriver&&!/^#proyecto-/.test(location.hash)&&!c.saveData&&!matchMedia('(prefers-reduced-motion: reduce)').matches)){d.classList.add('has-intro');
+if(f||(!w&&!navigator.webdriver&&!c.saveData&&!rm)){d.classList.add('has-intro');
 var l=document.createElement('link');l.rel='preload';l.as='image';l.href='assets/img/logo-1024.webp';document.head.appendChild(l);
-l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=20261204h';document.head.appendChild(l)}}catch(e){}})(document.documentElement)</script>
+l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=20261204i';document.head.appendChild(l)}}catch(e){}})(document.documentElement)</script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Organization","name":"NOVA VISUAL","url":"https://novavisual.es/","logo":"https://novavisual.es/assets/img/icon-512.png","email":"novavisual.iaa@gmail.com","description":"Estudio de contenido visual: creación con IA, contenido para redes, branding, campañas y web.","sameAs":["https://www.instagram.com/novavisual_ai/"]}
 </script>
@@ -49,6 +54,7 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
   <button class="intro-skip" type="button"><span>Saltar intro</span><i aria-hidden="true"></i></button>
 </div>
 <a class="skip" href="#contenido">Saltar al contenido</a>
+<div class="warp" id="warp" aria-hidden="true"><span class="warp-rings"><i></i><i></i><i></i></span><span class="warp-txt"><small class="warp-num"></small><b class="warp-name">NOVA VISUAL</b></span></div>
 
 
 <!-- Escena WebGL: lienzo fijo detrás de la portada y del manifiesto.
@@ -69,10 +75,10 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
       <span class="brand-word">NOVA <b>VISUAL</b></span>
     </a>
     <nav class="nav-links" aria-label="Principal">
-      <a href="#servicios">Servicios</a><a href="#trabajos">Trabajos</a><a href="#sectores">Sectores</a><a href="#proceso">Proceso</a>
+      <a href="servicios.html">Servicios</a><a href="trabajos.html">Trabajos</a><a href="sectores.html">Sectores</a><a href="proceso.html">Proceso</a>
     </nav>
     <div class="nav-end">
-      <a class="btn btn-solid btn-sm nav-cta" href="#contacto" data-magnetic><span>Hablemos</span></a>
+      <a class="btn btn-solid btn-sm nav-cta" href="contacto.html" data-magnetic><span>Hablemos</span></a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">
         <span class="menu-label">Menú</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span>
       </button>
@@ -84,11 +90,11 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
 <div class="menu" id="menu" hidden>
   <div class="menu-glow" aria-hidden="true"></div>
   <nav class="menu-links" aria-label="Menú">
-    <a href="#servicios"><small>01</small>Servicios</a>
-    <a href="#trabajos"><small>02</small>Trabajos</a>
-    <a href="#sectores"><small>03</small>Sectores</a>
-    <a href="#proceso"><small>04</small>Proceso</a>
-    <a href="#contacto"><small>05</small>Contacto</a>
+    <a href="servicios.html"><small>01</small>Servicios</a>
+    <a href="trabajos.html"><small>02</small>Trabajos</a>
+    <a href="sectores.html"><small>03</small>Sectores</a>
+    <a href="proceso.html"><small>04</small>Proceso</a>
+    <a href="contacto.html"><small>05</small>Contacto</a>
   </nav>
   <div class="menu-foot">
     <a href="mailto:novavisual.iaa@gmail.com">novavisual.iaa@gmail.com</a>
@@ -109,8 +115,8 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
     <div class="hero-side">
       <p class="lead" data-reveal>Creamos contenido visual de alto impacto para marcas que quieren destacar: IA, dirección creativa y diseño en una sola pieza.</p>
       <div class="hero-actions" data-reveal>
-        <a class="btn btn-solid" href="#contacto" data-magnetic><span>Hablemos</span><span class="btn-arrow" aria-hidden="true">→</span></a>
-        <a class="btn btn-ghost" href="#trabajos" data-magnetic><span>Ver trabajos</span></a>
+        <a class="btn btn-solid" href="contacto.html" data-magnetic><span>Hablemos</span><span class="btn-arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="trabajos.html" data-magnetic><span>Ver trabajos</span></a>
       </div>
       <div class="finish" role="group" aria-label="Material de la escena 3D" data-reveal>
         <span class="finish-label">Material</span>
@@ -132,7 +138,7 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
       <span class="sat-orb"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M3 7.6 7 10.6V19H4.6A1.6 1.6 0 0 1 3 17.4z"/><path fill="#34a853" d="M21 7.6 17 10.6V19h2.4a1.6 1.6 0 0 0 1.6-1.6z"/><path fill="#ea4335" d="M7 10.6 12 14.3l5-3.7V6.4l-5 3.7-5-3.7z"/><path fill="#c5221f" d="M3 7.6V7.1a2 2 0 0 1 3.2-1.6l.8.6v4.5z"/><path fill="#fbbc04" d="M21 7.6V7.1a2 2 0 0 0-3.2-1.6l-.8.6v4.5z"/></svg></span>
       <span class="sat-label">Gmail<small>novavisual.iaa@gmail.com</small></span>
     </a>
-    <a class="sat" href="#contacto" aria-label="Ir al formulario de contacto">
+    <a class="sat" href="contacto.html" aria-label="Ir al formulario de contacto">
       <span class="sat-orb"><img class="logo" src="assets/img/logo-96.webp" alt="" width="96" height="96" decoding="async"></span>
       <span class="sat-label">NOVA VISUAL<small>Pide tu propuesta</small></span>
     </a>
@@ -169,186 +175,72 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
   </div>
 </section>
 
-<!-- ============ SERVICIOS ============ -->
-<section class="services" id="servicios" aria-labelledby="services-title">
+<!-- ============ SALAS: cada puerta lleva a una página propia ============ -->
+<section class="doors" id="salas" aria-labelledby="doors-title">
+  <div class="doors-glow" aria-hidden="true"></div>
   <div class="wrap">
     <div class="head">
-      <p class="kicker" data-reveal><span>(02)</span> Servicios</p>
-      <h2 id="services-title" class="title" data-split>Cinco capacidades. <span class="mute">Una sola dirección visual.</span></h2>
-      <p class="head-copy" data-reveal>Elige por dónde empezar o combina varias. Cada servicio se adapta a tu marca, a tu sector y a lo que necesitas conseguir.</p>
+      <p class="kicker" data-reveal><span>(02)</span> Salas</p>
+      <h2 id="doors-title" class="title" data-split>Elige una puerta. <span class="mute">Entra.</span></h2>
+      <p class="head-copy" data-reveal>Cada parte de NOVA VISUAL tiene su propia sala. Pulsa una puerta para entrar; desde dentro puedes pasar a la siguiente o volver aquí.</p>
     </div>
-
-    <ol class="stack">
-      <li class="card" style="--i:0">
-        <article class="card-in" data-tilt>
-          <div class="card-copy">
-            <p class="card-idx">01 <span>/ 05</span></p>
-            <h3>Creación visual con IA</h3>
-            <p>Imágenes, escenas y conceptos visuales creados a medida para tu marca.</p>
-            <ul class="chips" aria-label="Incluye"><li>Imágenes</li><li>Escenas</li><li>Conceptos visuales</li></ul>
-            <a class="card-cta" href="#contacto" data-pick="Creación visual con IA">Solicitar este servicio <span aria-hidden="true">→</span></a>
-          </div>
-          <div class="card-art" aria-hidden="true"><div class="obj obj-orb"><i></i><i></i><i></i></div></div>
-        </article>
+    <ol class="door-list">
+      <li class="door-item" style="--i:0">
+        <a class="door" href="servicios.html" data-tilt data-cursor="Entrar">
+          <span class="door-glass" aria-hidden="true"></span>
+          <span class="door-art" aria-hidden="true"><span class="door-obj"><span class="obj obj-orb"><i></i><i></i><i></i></span></span></span>
+          <span class="door-num">01</span>
+          <span class="door-name">Servicios</span>
+          <span class="door-desc">Cinco capacidades. Una sola dirección visual.</span>
+          <span class="door-go">Entrar <span aria-hidden="true">→</span></span>
+          <span class="door-leaf" aria-hidden="true"></span>
+        </a>
       </li>
-      <li class="card" style="--i:1">
-        <article class="card-in" data-tilt>
-          <div class="card-copy">
-            <p class="card-idx">02 <span>/ 05</span></p>
-            <h3>Contenido para redes</h3>
-            <p>Piezas pensadas para Instagram, TikTok, campañas y comunicación diaria.</p>
-            <ul class="chips" aria-label="Incluye"><li>Instagram</li><li>TikTok</li><li>Comunicación diaria</li></ul>
-            <a class="card-cta" href="#contacto" data-pick="Contenido para redes">Solicitar este servicio <span aria-hidden="true">→</span></a>
-          </div>
-          <div class="card-art" aria-hidden="true"><div class="obj obj-cube"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-        </article>
+      <li class="door-item" style="--i:1">
+        <a class="door" href="trabajos.html" data-tilt data-cursor="Entrar">
+          <span class="door-glass" aria-hidden="true"></span>
+          <span class="door-art" aria-hidden="true"><span class="door-obj"><span class="obj obj-panes"><i></i><i></i><i></i></span></span></span>
+          <span class="door-num">02</span>
+          <span class="door-name">Trabajos</span>
+          <span class="door-desc">Brasa Madrid, Iron Madrid y Nova Homes.</span>
+          <span class="door-go">Entrar <span aria-hidden="true">→</span></span>
+          <span class="door-leaf" aria-hidden="true"></span>
+        </a>
       </li>
-      <li class="card" style="--i:2">
-        <article class="card-in" data-tilt>
-          <div class="card-copy">
-            <p class="card-idx">03 <span>/ 05</span></p>
-            <h3>Branding y dirección visual</h3>
-            <p>Un lenguaje visual coherente para que tu negocio sea reconocible.</p>
-            <ul class="chips" aria-label="Incluye"><li>Identidad</li><li>Dirección visual</li><li>Coherencia</li></ul>
-            <a class="card-cta" href="#contacto" data-pick="Branding y dirección visual">Solicitar este servicio <span aria-hidden="true">→</span></a>
-          </div>
-          <div class="card-art" aria-hidden="true"><div class="obj obj-rings"><i></i><i></i><i></i><b></b></div></div>
-        </article>
+      <li class="door-item" style="--i:2">
+        <a class="door" href="sectores.html" data-tilt data-cursor="Entrar">
+          <span class="door-glass" aria-hidden="true"></span>
+          <span class="door-art" aria-hidden="true"><span class="door-obj"><span class="obj obj-cube"><i></i><i></i><i></i><i></i><i></i><i></i></span></span></span>
+          <span class="door-num">03</span>
+          <span class="door-name">Sectores</span>
+          <span class="door-desc">Marcas de mundos distintos.</span>
+          <span class="door-go">Entrar <span aria-hidden="true">→</span></span>
+          <span class="door-leaf" aria-hidden="true"></span>
+        </a>
       </li>
-      <li class="card" style="--i:3">
-        <article class="card-in" data-tilt>
-          <div class="card-copy">
-            <p class="card-idx">04 <span>/ 05</span></p>
-            <h3>Campañas y creatividades</h3>
-            <p>Ideas visuales para promociones, lanzamientos y momentos que necesitan destacar.</p>
-            <ul class="chips" aria-label="Incluye"><li>Promociones</li><li>Lanzamientos</li><li>Momentos clave</li></ul>
-            <a class="card-cta" href="#contacto" data-pick="Campañas y creatividades">Solicitar este servicio <span aria-hidden="true">→</span></a>
-          </div>
-          <div class="card-art" aria-hidden="true"><div class="obj obj-drop"><b></b><i></i><i></i><i></i></div></div>
-        </article>
+      <li class="door-item" style="--i:3">
+        <a class="door" href="proceso.html" data-tilt data-cursor="Entrar">
+          <span class="door-glass" aria-hidden="true"></span>
+          <span class="door-art" aria-hidden="true"><span class="door-obj"><span class="obj obj-rings"><i></i><i></i><i></i><b></b></span></span></span>
+          <span class="door-num">04</span>
+          <span class="door-name">Proceso</span>
+          <span class="door-desc">Simple. Claro. Efectivo.</span>
+          <span class="door-go">Entrar <span aria-hidden="true">→</span></span>
+          <span class="door-leaf" aria-hidden="true"></span>
+        </a>
       </li>
-      <li class="card" style="--i:4">
-        <article class="card-in" data-tilt>
-          <div class="card-copy">
-            <p class="card-idx">05 <span>/ 05</span></p>
-            <h3>Web y piezas digitales</h3>
-            <p>Landing pages y recursos digitales con una estética alineada con tu marca.</p>
-            <ul class="chips" aria-label="Incluye"><li>Landing pages</li><li>Recursos digitales</li><li>Estética de marca</li></ul>
-            <a class="card-cta" href="#contacto" data-pick="Web y piezas digitales">Solicitar este servicio <span aria-hidden="true">→</span></a>
-          </div>
-          <div class="card-art" aria-hidden="true"><div class="obj obj-panes"><i></i><i></i><i></i></div></div>
-        </article>
+      <li class="door-item" style="--i:4">
+        <a class="door" href="contacto.html" data-tilt data-cursor="Entrar">
+          <span class="door-glass" aria-hidden="true"></span>
+          <span class="door-art" aria-hidden="true"><span class="door-obj"><span class="obj obj-drop"><b></b><i></i><i></i><i></i></span></span></span>
+          <span class="door-num">05</span>
+          <span class="door-name">Contacto</span>
+          <span class="door-desc">Cuéntanos qué quieres crear.</span>
+          <span class="door-go">Entrar <span aria-hidden="true">→</span></span>
+          <span class="door-leaf" aria-hidden="true"></span>
+        </a>
       </li>
     </ol>
-  </div>
-</section>
-
-<!-- ============ TRABAJOS ============ -->
-<section class="works" id="trabajos" aria-labelledby="works-title">
-  <div class="wrap">
-    <div class="head">
-      <p class="kicker" data-reveal><span>(03)</span> Trabajos</p>
-      <h2 id="works-title" class="title" data-split>Nuestros trabajos.</h2>
-      <p class="head-copy" data-reveal>Proyectos conceptuales que muestran cómo adaptamos la dirección visual a diferentes marcas y sectores. Abre uno para ver la selección completa.</p>
-    </div>
-    <div class="projects">
-      <a class="project" href="#proyecto-brasa" data-project="brasa" data-cursor="Ver proyecto">
-        <span class="project-media"><img src="assets/img/brasa-1.webp" srcset="assets/img/brasa-1-640.webp 640w, assets/img/brasa-1.webp 1200w" sizes="(max-width: 760px) 92vw, 58vw" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span>
-        <span class="project-info"><span class="project-num">01</span><span class="project-name">BRASA MADRID</span><span class="project-cat">Restauración · Concepto · 4 imágenes</span></span>
-      </a>
-      <a class="project" href="#proyecto-iron" data-project="iron" data-cursor="Ver proyecto">
-        <span class="project-media"><img src="assets/img/iron-1.webp" srcset="assets/img/iron-1-640.webp 640w, assets/img/iron-1.webp 1200w" sizes="(max-width: 760px) 92vw, 38vw" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span>
-        <span class="project-info"><span class="project-num">02</span><span class="project-name">IRON MADRID</span><span class="project-cat">Fitness · Concepto · 3 imágenes</span></span>
-      </a>
-      <a class="project" href="#proyecto-homes" data-project="homes" data-cursor="Ver proyecto">
-        <span class="project-media"><img src="assets/img/homes-1.webp" srcset="assets/img/homes-1-640.webp 640w, assets/img/homes-1.webp 1200w" sizes="(max-width: 760px) 92vw, 38vw" width="1200" height="1141" alt="" loading="lazy" decoding="async"></span>
-        <span class="project-info"><span class="project-num">03</span><span class="project-name">NOVA HOMES</span><span class="project-cat">Inmobiliaria · Concepto · 3 imágenes</span></span>
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ============ SECTORES ============ -->
-<section class="sectors" id="sectores" aria-labelledby="sectors-title">
-  <div class="wrap">
-    <div class="head">
-      <p class="kicker" data-reveal><span>(04)</span> Sectores</p>
-      <h2 id="sectors-title" class="title" data-split>Marcas de mundos distintos.</h2>
-      <p class="head-copy" data-reveal>Trabajamos con negocios de distintos sectores. El lenguaje cambia; la calidad no.</p>
-    </div>
-    <ul class="sector-list">
-      <li>Restauración</li><li>Fitness y wellness</li><li>Inmobiliaria</li><li>Moda y retail</li><li>Belleza</li><li>Salud y clínicas</li><li>Hostelería</li><li>Servicios</li>
-    </ul>
-  </div>
-</section>
-
-<!-- ============ PROCESO ============ -->
-<section class="process" id="proceso" aria-labelledby="process-title">
-  <div class="wrap">
-    <div class="head">
-      <p class="kicker" data-reveal><span>(05)</span> Proceso</p>
-      <h2 id="process-title" class="title" data-split>Simple. Claro. <span class="mute">Efectivo.</span></h2>
-      <p class="head-copy" data-reveal>Tú sabes lo que quieres conseguir. Nosotros convertimos esa necesidad en una propuesta visual.</p>
-    </div>
-    <ol class="steps" id="steps">
-      <li class="step"><span class="step-num" aria-hidden="true">1</span><div><h3>Cuéntanos qué necesitas.</h3><p>Una campaña, un producto, una promoción o simplemente una idea.</p></div></li>
-      <li class="step"><span class="step-num" aria-hidden="true">2</span><div><h3>Creamos la propuesta.</h3><p>Definimos la dirección visual y desarrollamos las piezas.</p></div></li>
-      <li class="step"><span class="step-num" aria-hidden="true">3</span><div><h3>Recibes el contenido.</h3><p>Material preparado para publicar y utilizar en tus canales.</p></div></li>
-    </ol>
-  </div>
-</section>
-
-<!-- ============ CONTACTO ============ -->
-<section class="contact" id="contacto" aria-labelledby="contact-title">
-  <div class="contact-glow" aria-hidden="true"></div>
-  <div class="wrap contact-grid">
-    <div class="contact-intro">
-      <p class="kicker" data-reveal><span>(06)</span> Contacto</p>
-      <h2 id="contact-title" class="title" data-split>Cuéntanos qué quieres <em>crear.</em></h2>
-      <p class="head-copy" data-reveal>No necesitas saber exactamente qué pedir. Explícanos tu negocio y lo que quieres conseguir; nosotros te proponemos una solución visual.</p>
-      <ul class="promise" data-reveal>
-        <li>Propuesta a medida, sin paquetes cerrados</li>
-        <li>Cada proyecto empieza con una conversación</li>
-        <li>Material listo para publicar en tus canales</li>
-      </ul>
-      <dl class="contact-data" data-reveal>
-        <div><dt>Email</dt><dd><a href="mailto:novavisual.iaa@gmail.com">novavisual.iaa@gmail.com</a></dd></div>
-        <div><dt>Instagram</dt><dd><a href="https://www.instagram.com/novavisual_ai/" target="_blank" rel="noopener noreferrer">@novavisual_ai ↗</a></dd></div>
-      </dl>
-    </div>
-
-    <form id="contactForm" class="form" action="https://formsubmit.co/novavisual.iaa@gmail.com" method="POST" data-reveal>
-      <input type="hidden" name="_subject" value="Nuevo contacto — NOVA VISUAL">
-      <input type="hidden" name="_next" value="https://novavisual.es/gracias.html">
-      <input type="hidden" name="_template" value="table">
-      <input type="hidden" name="_autoresponse" value="Gracias por contactar con NOVA VISUAL. Hemos recibido tu mensaje y te responderemos lo antes posible.">
-      <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <input type="hidden" name="Servicios" id="f-servicios" value="">
-
-      <p class="form-title">Solicitar propuesta</p>
-      <div class="f2">
-        <div class="field"><input id="f-nombre" name="Nombre" required autocomplete="name" placeholder=" " aria-describedby="e-nombre"><label for="f-nombre">Nombre</label><p class="err" id="e-nombre" aria-live="polite"></p></div>
-        <div class="field"><input id="f-email" name="Email" required type="email" autocomplete="email" placeholder=" " aria-describedby="e-email"><label for="f-email">Email</label><p class="err" id="e-email" aria-live="polite"></p></div>
-      </div>
-      <div class="f2">
-        <div class="field"><input id="f-empresa" name="Empresa" autocomplete="organization" placeholder=" "><label for="f-empresa">Empresa <small>(opcional)</small></label></div>
-        <div class="field field-select"><select id="f-sector" name="Sector"><option value="">Elige uno</option><option>Restauración</option><option>Fitness y wellness</option><option>Inmobiliaria</option><option>Moda y retail</option><option>Belleza</option><option>Salud y clínicas</option><option>Hostelería</option><option>Servicios</option><option>Otro</option></select><label for="f-sector">Sector</label></div>
-      </div>
-      <fieldset class="pick" id="pick">
-        <legend>¿Qué te interesa? <small>(opcional)</small></legend>
-        <label><input type="checkbox" value="Creación visual con IA"><span>Creación con IA</span></label>
-        <label><input type="checkbox" value="Contenido para redes"><span>Redes</span></label>
-        <label><input type="checkbox" value="Branding y dirección visual"><span>Branding</span></label>
-        <label><input type="checkbox" value="Campañas y creatividades"><span>Campañas</span></label>
-        <label><input type="checkbox" value="Web y piezas digitales"><span>Web</span></label>
-      </fieldset>
-      <div class="field"><textarea id="f-mensaje" name="Mensaje" required placeholder=" " aria-describedby="h-mensaje e-mensaje"></textarea><label for="f-mensaje">¿Qué necesitas?</label><p class="hint" id="h-mensaje">Por ejemplo: una campaña para el lanzamiento de nuestra nueva carta.</p><p class="err" id="e-mensaje" aria-live="polite"></p></div>
-      <div class="consent-wrap">
-        <label class="consent"><input type="checkbox" id="f-privacidad" name="Privacidad" value="Aceptada" required aria-describedby="e-privacidad"><span>He leído y acepto la <a href="privacidad.html">política de privacidad</a>.</span></label>
-        <p class="err" id="e-privacidad" aria-live="polite"></p>
-      </div>
-      <button class="btn btn-solid btn-block" type="submit"><span>Solicitar propuesta</span><span class="btn-arrow" aria-hidden="true">→</span></button>
-    </form>
   </div>
 </section>
 </main>
@@ -368,26 +260,8 @@ l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=202
   </div>
 </footer>
 
-<!-- Vista de proyecto (se rellena desde js/main.js) -->
-<div class="case" id="case" role="dialog" aria-modal="true" aria-labelledby="case-title" hidden>
-  <div class="case-scroll" id="caseScroll">
-    <button class="case-close" type="button" aria-label="Cerrar proyecto"><span aria-hidden="true"></span></button>
-    <header class="case-head wrap">
-      <p class="case-cat" id="caseCat"></p>
-      <h2 class="case-title" id="case-title"></h2>
-      <p class="case-desc" id="caseDesc"></p>
-      <p class="case-meta" id="caseMeta"></p>
-    </header>
-    <div class="case-gallery wrap" id="caseGallery"></div>
-    <footer class="case-foot wrap">
-      <a class="btn btn-solid" href="#contacto" id="caseCta"><span>Quiero algo así para mi negocio</span><span class="btn-arrow" aria-hidden="true">→</span></a>
-      <button class="case-next" type="button" id="caseNext"><small>Siguiente proyecto</small><span id="caseNextName"></span><span aria-hidden="true">→</span></button>
-    </footer>
-  </div>
-</div>
-
 <div class="cursor is-hidden" aria-hidden="true"><span class="cursor-ring"><b class="cursor-label"></b></span><span class="cursor-dot"></span></div>
 
-<script type="module" src="js/main.js?v=20261204h"></script>
+<script type="module" src="js/main.js?v=20261204i"></script>
 </body>
 </html>
