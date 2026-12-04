@@ -30,9 +30,9 @@
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/styles.css?v=20261204e">
 <script>(function(d){d.classList.replace('no-js','js');try{var t=localStorage.getItem('nova-tint');if(t==='agua'||t==='aurora')d.dataset.tint=t}catch(e){}
-/* Intro: solo en la primera visita (se repite pasados 30 días), nunca con «reducir movimiento», ahorro de datos o enlaces directos. ?intro la fuerza. */
-try{var f=/[?&]intro\b/.test(location.search),s=+localStorage.getItem('nova-intro')||0,c=navigator.connection||{};
-if(f||(!navigator.webdriver&&!location.hash&&Date.now()-s>2592e6&&!c.saveData&&!matchMedia('(prefers-reduced-motion: reduce)').matches)){d.classList.add('has-intro');localStorage.setItem('nova-intro',Date.now());
+/* Intro: sale en cada carga de la portada, salvo con «reducir movimiento», ahorro de datos o enlaces directos (#...). ?intro la fuerza. */
+try{var f=/[?&]intro\b/.test(location.search),c=navigator.connection||{};
+if(f||(!navigator.webdriver&&!location.hash&&!c.saveData&&!matchMedia('(prefers-reduced-motion: reduce)').matches)){d.classList.add('has-intro');
 var l=document.createElement('link');l.rel='preload';l.as='image';l.href='assets/img/logo-1024.webp';document.head.appendChild(l);
 l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=20261204e';document.head.appendChild(l)}}catch(e){}})(document.documentElement)</script>
 <script type="application/ld+json">
