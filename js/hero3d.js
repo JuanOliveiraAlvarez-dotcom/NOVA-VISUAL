@@ -13,7 +13,7 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Points,
   IcosahedronGeometry, TorusGeometry, PlaneGeometry, BufferGeometry, BufferAttribute,
-  ShaderMaterial, CanvasTexture, Vector2, Vector3, Color, Quaternion, AdditiveBlending, NoColorSpace
+  ShaderMaterial, CanvasTexture, Vector2, Vector3, Color, Quaternion, AdditiveBlending, NoColorSpace, DoubleSide
 } from '../vendor/three.custom.min.js?v=20261204b';
 
 const CAM_Z = 10, FOV = 30, PLANE_Z = -4.5;
@@ -173,6 +173,70 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
+// Medallón: la insignia oficial como una moneda de cristal (dos caras + bisel)
+const COIN_VERT = /* glsl */`
+varying vec2 vUv;
+varying vec3 vPos;
+varying vec3 vNrm;
+void main(){
+  vUv=uv;
+  vec4 w=modelMatrix*vec4(position,1.);
+  vPos=w.xyz;
+  vNrm=normalize(mat3(modelMatrix)*normal);
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const COIN_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D uLogo;
+uniform vec3 uLight;
+uniform vec3 uTint;
+uniform vec3 uTint2;
+uniform float uTime;
+uniform float uSweep;
+varying vec2 vUv;
+varying vec3 vPos;
+varying vec3 vNrm;
+vec3 env(vec3 r){
+  float top=smoothstep(.3,.95,r.y)*(1.-smoothstep(.2,1.,abs(r.x)));
+  float key=pow(max(dot(r,uLight),0.),48.)*3.;
+  float sr=smoothstep(.6,.98,r.x)*(1.-smoothstep(0.,.8,abs(r.y+.15)));
+  return vec3(.92,.96,1.)*top*.8+vec3(1.)*key+uTint*sr*1.4;
+}
+void main(){
+  vec2 uv=vUv;
+  if(!gl_FrontFacing)uv.x=1.-uv.x;
+  vec2 c=uv-.5;
+  float r=length(c)*2.;
+  if(r>.985)discard;
+  vec3 V=normalize(vPos-cameraPosition);
+  vec3 N=normalize(vNrm);
+  if(!gl_FrontFacing)N=-N;
+  // capa de cristal abombada sobre la insignia
+  vec3 Nd=normalize(N+(vec3(c.x,c.y,0.)*.55));
+  float cs=clamp(dot(-V,Nd),0.,1.);
+  vec2 ruv=uv+c*(1.-cs)*.04;
+  vec3 col=vec3(texture2D(uLogo,ruv+c*.006).r,texture2D(uLogo,ruv).g,texture2D(uLogo,ruv-c*.006).b);
+  col*=.86*mix(.7,1.,cs);
+  float F=mix(.05,1.,pow(1.-cs,4.));
+  col=mix(col,env(reflect(V,Nd)),F*.65);
+  // barrido de luz que cruza el medallón
+  vec2 d=normalize(vec2(1.,.62));
+  float x=dot(c*2.,d)-uSweep;
+  col+=vec3(1.)*exp(-x*x*10.)*.32;
+  col+=(.5+.5*cos(6.2832*(dot(c,d)*1.4+uTime*.05+vec3(0.,.33,.67))))*exp(-x*x*10.)*.12;
+  col+=mix(uTint,uTint2,.5+c.y)*smoothstep(.8,.985,r)*.18;
+  gl_FragColor=vec4(col,1.);
+}`;
+const BEZEL_VERT = /* glsl */`
+varying vec3 vPos;
+varying vec3 vNrm;
+varying float vN;
+void main(){
+  vec4 w=modelMatrix*vec4(position,1.);
+  vPos=w.xyz;vNrm=normalize(mat3(modelMatrix)*normal);vN=uv.x*2.;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+
 const DUST_VERT = /* glsl */`
 uniform float uTime;
 uniform float uSize;
@@ -248,7 +312,7 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
   // Dos cintas de cristal líquido (la principal y una hebra fina que la acompaña)
   const ribGeo = new PlaneGeometry(1, 1, low ? 200 : 380, low ? 14 : 22);
   const ribbons = [
-    { seed: 0, w: .5, th: .085, gain: low ? 2.6 : 3.1 },
+    { seed: 0, w: .4, th: .075, gain: low ? 2.6 : 3.1 },
     { seed: .37, w: .16, th: .05, gain: 2.4 }
   ].map(d => {
     const u = glassUniforms({
@@ -261,6 +325,25 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     core.add(m);
     return { m, u, d };
   });
+
+  // El planeta: la insignia oficial como medallón de cristal, atravesado por la cinta
+  const COIN_R = 1.18, COIN_T = .075;
+  const coin = new Group();
+  core.add(coin);
+  const logoImg = new Image();
+  const logoTex = new CanvasTexture(logoImg);
+  logoTex.colorSpace = NoColorSpace;
+  logoTex.needsUpdate = false;
+  logoImg.onload = () => { logoTex.needsUpdate = true; coin.visible = true; if (!raf) { update(0); render(); } };
+  logoImg.src = new URL('../assets/img/logo-1024.webp', import.meta.url).href;
+  coin.visible = false;
+  const coinU = { uLogo: { value: logoTex }, uLight: { value: light }, uTint: shared.uTint, uTint2: shared.uTint2, uTime: shared.uTime, uSweep: { value: -2 } };
+  const coinMat = new ShaderMaterial({ uniforms: coinU, vertexShader: COIN_VERT, fragmentShader: COIN_FRAG, side: DoubleSide });
+  const faceGeo = new PlaneGeometry(COIN_R * 2, COIN_R * 2, 1, 1);
+  [COIN_T, -COIN_T].forEach(z => { const f = new Mesh(faceGeo, coinMat); f.position.z = z; coin.add(f); });
+  const bezelU = glassUniforms({ uBend: { value: 1.1 }, uIrid: { value: 1.3 }, uGain: { value: 3.4 }, uIor: { value: 1.45 } });
+  const bezel = new Mesh(new TorusGeometry(COIN_R * .99, COIN_T * 1.02, low ? 16 : 24, low ? 96 : 160), new ShaderMaterial({ uniforms: bezelU, vertexShader: BEZEL_VERT, fragmentShader: GLASS_FRAG }));
+  coin.add(bezel);
 
   // Polvo de luz
   const N = low ? 160 : 420;
@@ -416,6 +499,12 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
       r.u.uPtr.value.set(ptr.x, -ptr.y);
     });
     core.rotation.y = Math.sin(time * .15) * .25 + s * .5;
+    // Medallón: entra girando, flota y se orienta hacia el puntero
+    coin.rotation.y = Math.sin(time * .32) * .42 + ptr.x * .35 + (1 - intro) * Math.PI * 2.4 - s * .4;
+    coin.rotation.x = Math.sin(time * .23) * .08 + ptr.y * .18;
+    coin.position.y = Math.sin(time * .5) * .05;
+    coin.scale.setScalar(lerp(.55, 1, easeOutExpo(clamp(introT * 1.4))));
+    coinU.uSweep.value = ((time * .22) % 2.2) * 2.6 - 2.2;
 
     light.set(-.45 + ptr.x * .7, .75 - ptr.y * .5, .55).normalize();
     dust.rotation.y = time * .015 + ptr.x * .05;
@@ -459,6 +548,7 @@ export function createNova({ canvas, quality = 'high', reduced = false, hold = f
     document.removeEventListener('visibilitychange', onVis);
     scene.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); });
     tex.dispose();
+    logoTex.dispose();
     renderer.dispose();
   }
 

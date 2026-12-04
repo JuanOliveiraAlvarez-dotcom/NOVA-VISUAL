@@ -207,7 +207,7 @@ async function startScene() {
   const quality = (mobile || GPU.weak || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js?v=20261204e');
+    const mod = await import('./hero3d.js?v=20261204f');
     nova = mod.createNova({ canvas, quality, reduced, hold: introState === 'playing' });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');
@@ -305,7 +305,7 @@ function endIntro() {
   if (nova) nova.reveal(); else kick();
 }
 if (introState === 'playing') {
-  import('./intro.js?v=20261204e').then(m => m.runIntro({
+  import('./intro.js?v=20261204f').then(m => m.runIntro({
     el: introEl,
     tint: root.dataset.tint || 'hielo',
     onReveal() { introState = 'revealed'; revealHero(60); nova && nova.reveal(); },
