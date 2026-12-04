@@ -67,7 +67,16 @@ $$('[data-reveal],[data-split],.project').forEach(el => {
   revealIO.observe(el);
 });
 // La portada entra como una secuencia de cine al cargar.
-requestAnimationFrame(() => setTimeout(() => $$('[data-reveal],[data-split]', hero).forEach(el => el.classList.add('is-in')), reduced ? 0 : 250));
+// Si se está viendo la intro, la portada espera a que se abra el portal.
+const introEl = $('#intro');
+let introState = root.classList.contains('has-intro') && introEl ? 'playing' : 'none';
+let heroShown = false;
+function revealHero(delay) {
+  if (heroShown) return;
+  heroShown = true;
+  setTimeout(() => $$('[data-reveal],[data-split]', hero).forEach(el => el.classList.add('is-in')), delay);
+}
+if (introState === 'none') requestAnimationFrame(() => revealHero(reduced ? 0 : 250));
 
 /* ------------------------------------------------------------------ */
 /* Cifras que cuentan                                                  */
@@ -190,8 +199,8 @@ async function startScene() {
   const quality = (mobile || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'high';
   try {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('800 100px "Inter Tight"'), new Promise(r => setTimeout(r, 1500))]);
-    const mod = await import('./hero3d.js?v=20261204b');
-    nova = mod.createNova({ canvas, quality, reduced });
+    const mod = await import('./hero3d.js?v=20261204c');
+    nova = mod.createNova({ canvas, quality, reduced, hold: introState === 'playing' });
     if (!nova) return;
     nova.setTint(root.dataset.tint || 'hielo');
     nova.layout(heroBox());
@@ -204,7 +213,30 @@ async function startScene() {
 }
 // Se carga cuando el navegador está libre: la portada ya es visible con el póster.
 const kick = () => ('requestIdleCallback' in window ? requestIdleCallback(startScene, { timeout: 900 }) : setTimeout(startScene, 200));
-if (document.readyState === 'complete') kick(); else addEventListener('load', kick, { once: true });
+
+/* ------------------------------------------------------------------ */
+/* Intro de entrada (solo la primera visita; ver el script del <head>) */
+/* ------------------------------------------------------------------ */
+function endIntro() {
+  if (introState === 'done') return;
+  introState = 'done';
+  root.classList.remove('has-intro');
+  if (introEl && introEl.isConnected) introEl.remove();
+  revealHero(0);
+  nova && nova.reveal();
+}
+if (introState === 'playing') {
+  // Con la intro delante, la escena 3D se prepara ya (queda oculta y en espera)
+  startScene();
+  import('./intro.js?v=20261204c').then(m => m.runIntro({
+    el: introEl,
+    tint: root.dataset.tint || 'hielo',
+    onReveal() { introState = 'revealed'; revealHero(60); nova && nova.reveal(); },
+    onDone: endIntro
+  })).catch(endIntro);
+  // Red de seguridad: pase lo que pase, la intro no bloquea la web
+  setTimeout(endIntro, 9000);
+} else if (document.readyState === 'complete') kick(); else addEventListener('load', kick, { once: true });
 
 // Tocar la portada agita el líquido
 hero.addEventListener('pointerdown', e => { if (!e.target.closest('a,button')) nova && nova.pulse(); });
@@ -221,6 +253,7 @@ const steps = $('#steps');
 const stepItems = $$('.step');
 const projectsMedia = $$('.project-media img');
 let ticking = false, stageOn = true;
+const navMark = $('.nav .mark');
 
 function onScroll(force) {
   if (ticking && !force) return;
@@ -230,6 +263,8 @@ function onScroll(force) {
     const y = scrollY;
     const max = document.documentElement.scrollHeight - vh;
     progress.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0);
+    // La insignia de la navegación gira con el scroll, como un disco
+    navMark && navMark.style.setProperty('--spin', (y * .045).toFixed(1) + 'deg');
 
     // Navegación
     nav.classList.toggle('is-solid', y > 30);
@@ -384,6 +419,12 @@ if (fine) {
     m.style.setProperty('--mx', (e.clientX - r.left) + 'px');
     m.style.setProperty('--my', (e.clientY - r.top) + 'px');
   }));
+
+  // La luz de la portada sigue al puntero
+  hero.addEventListener('pointermove', e => {
+    hero.style.setProperty('--hx', (e.clientX / innerWidth * 100).toFixed(1) + '%');
+    hero.style.setProperty('--hy', (e.clientY / innerHeight * 100).toFixed(1) + '%');
+  }, { passive: true });
 
   const footer = $('.footer-word');
   footer && footer.addEventListener('pointermove', e => {

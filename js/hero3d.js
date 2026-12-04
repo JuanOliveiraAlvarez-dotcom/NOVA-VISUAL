@@ -204,7 +204,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 const easeOutExpo = t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
-export function createNova({ canvas, quality = 'high', reduced = false }) {
+export function createNova({ canvas, quality = 'high', reduced = false, hold = false }) {
   const low = quality === 'low';
   let renderer;
   try {
@@ -386,7 +386,7 @@ export function createNova({ canvas, quality = 'high', reduced = false }) {
   function update(dt) {
     time += dt;
     shared.uTime.value = time;
-    if (introT < 1) introT = clamp(introT + dt / 2.6);
+    if (introT < 1 && !hold) introT = clamp(introT + dt / 2.6);
     const intro = easeOutExpo(introT);
 
     tint.lerp(tintTo, clamp(dt * 2.5));
@@ -496,6 +496,7 @@ export function createNova({ canvas, quality = 'high', reduced = false }) {
   return {
     layout, setScroll, setTint, setActive, dispose,
     pulse() { if (!reduced) pulse = 1; },
+    reveal() { hold = false; },
     get ready() { return true; },
     firstFrame() { update(0); render(); }
   };

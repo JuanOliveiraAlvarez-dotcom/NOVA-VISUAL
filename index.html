@@ -22,33 +22,34 @@
 <meta name="twitter:title" content="NOVA VISUAL — Tu marca. En su próxima obsesión.">
 <meta name="twitter:description" content="Contenido visual de alto impacto: IA, dirección creativa y diseño en una sola pieza.">
 <meta name="twitter:image" content="https://novavisual.es/assets/img/og-image.jpg">
-<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/img/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=20261204b">
-<script>document.documentElement.classList.replace('no-js','js');try{var t=localStorage.getItem('nova-tint');if(t==='agua'||t==='aurora')document.documentElement.dataset.tint=t}catch(e){}</script>
+<link rel="stylesheet" href="css/styles.css?v=20261204c">
+<script>(function(d){d.classList.replace('no-js','js');try{var t=localStorage.getItem('nova-tint');if(t==='agua'||t==='aurora')d.dataset.tint=t}catch(e){}
+/* Intro: solo en la primera visita (se repite pasados 30 días), nunca con «reducir movimiento», ahorro de datos o enlaces directos. ?intro la fuerza. */
+try{var f=/[?&]intro\b/.test(location.search),s=+localStorage.getItem('nova-intro')||0,c=navigator.connection||{};
+if(f||(!navigator.webdriver&&!location.hash&&Date.now()-s>2592e6&&!c.saveData&&!matchMedia('(prefers-reduced-motion: reduce)').matches)){d.classList.add('has-intro');localStorage.setItem('nova-intro',Date.now());
+var l=document.createElement('link');l.rel='preload';l.as='image';l.href='assets/img/logo-1024.webp';document.head.appendChild(l);
+l=document.createElement('link');l.rel='modulepreload';l.href='js/intro.js?v=20261204c';document.head.appendChild(l)}}catch(e){}})(document.documentElement)</script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Organization","name":"NOVA VISUAL","url":"https://novavisual.es/","logo":"https://novavisual.es/assets/img/icon-512.png","email":"novavisual.iaa@gmail.com","description":"Estudio de contenido visual: creación con IA, contenido para redes, branding, campañas y web.","sameAs":["https://www.instagram.com/novavisual_ai/"]}
 </script>
 </head>
 <body>
+<!-- Intro de entrada (solo primera visita): la insignia oficial se forma como cristal líquido y se abre como un portal -->
+<div class="intro" id="intro" data-logo="assets/img/logo-1024.webp">
+  <canvas aria-hidden="true"></canvas>
+  <span class="intro-flare" aria-hidden="true"></span>
+  <img class="intro-badge" src="assets/img/logo-480.webp" alt="" width="480" height="480">
+  <p class="intro-tag" aria-hidden="true">Ideas que cobran vida</p>
+  <button class="intro-skip" type="button"><span>Saltar intro</span><i aria-hidden="true"></i></button>
+</div>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 
-<!-- Símbolo NOVA: tres aros entrelazados alrededor de un núcleo (el mismo motivo que la escena 3D) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="mark-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eefaff"/><stop offset=".5" stop-color="#8fd8ff"/><stop offset="1" stop-color="#c3a8ff"/></linearGradient>
-    <symbol id="nova-mark" viewBox="0 0 40 40">
-      <ellipse cx="20" cy="20" rx="17" ry="7" fill="none" stroke="url(#mark-g)" stroke-width="2.2" transform="rotate(-30 20 20)"/>
-      <ellipse cx="20" cy="20" rx="17" ry="7" fill="none" stroke="url(#mark-g)" stroke-width="2.2" transform="rotate(30 20 20)"/>
-      <ellipse cx="20" cy="20" rx="17" ry="7" fill="none" stroke="url(#mark-g)" stroke-width="2.2" transform="rotate(90 20 20)"/>
-      <circle cx="20" cy="20" r="4.2" fill="#f4fbff"/>
-    </symbol>
-  </defs>
-</svg>
 
 <!-- Escena WebGL: lienzo fijo detrás de la portada y del manifiesto.
      .poster es la versión sin WebGL (y la que se ve mientras carga la escena). -->
@@ -64,7 +65,7 @@
 <header class="nav" id="nav">
   <div class="nav-inner">
     <a class="brand" href="#inicio" aria-label="NOVA VISUAL, inicio">
-      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#nova-mark"/></svg>
+      <img class="mark" src="assets/img/logo-96.webp" alt="" width="96" height="96" decoding="async">
       <span class="brand-word">NOVA <b>VISUAL</b></span>
     </a>
     <nav class="nav-links" aria-label="Principal">
@@ -339,7 +340,7 @@
   <div class="wrap">
     <a class="footer-word" href="#inicio" aria-label="NOVA VISUAL, volver al inicio"><span aria-hidden="true">NOVA</span></a>
     <div class="footer-row">
-      <span class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#nova-mark"/></svg><span class="brand-word">NOVA <b>VISUAL</b></span></span>
+      <span class="brand"><img class="mark" src="assets/img/logo-96.webp" alt="" width="96" height="96" decoding="async"><span class="brand-word">NOVA <b>VISUAL</b></span></span>
       <nav class="footer-links" aria-label="Pie de página">
         <a href="mailto:novavisual.iaa@gmail.com">novavisual.iaa@gmail.com</a>
         <a href="https://www.instagram.com/novavisual_ai/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
@@ -370,6 +371,6 @@
 
 <div class="cursor is-hidden" aria-hidden="true"><span class="cursor-ring"><b class="cursor-label"></b></span><span class="cursor-dot"></span></div>
 
-<script type="module" src="js/main.js?v=20261204b"></script>
+<script type="module" src="js/main.js?v=20261204c"></script>
 </body>
 </html>
