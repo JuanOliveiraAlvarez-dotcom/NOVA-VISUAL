@@ -782,3 +782,14 @@ html.warp-in .warp-txt{animation:warpFly 1s var(--ease-io) both}
 .room-keys kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;margin:0 2px;padding:0 6px;border:1px solid var(--line2);border-radius:6px;font:600 12px var(--text);color:var(--muted)}
 .room-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
 @media (hover:none),(max-width:760px){.room-keys{display:none}}
+
+/* Aviso de cookies (js/consent.js) */
+.nv-cookies{position:fixed;z-index:90;left:var(--pad);bottom:calc(20px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 2 * var(--pad)));padding:22px 22px 20px;border:1px solid var(--line2);border-radius:20px;background:rgba(8,10,14,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 30px 80px -30px rgba(0,0,0,.8);color:var(--ink);opacity:0;transform:translateY(16px);transition:opacity .5s var(--ease),transform .6s var(--ease)}
+.nv-cookies.is-open{opacity:1;transform:none}
+.nv-cookies-t{font-family:var(--display);font-size:17px;font-weight:600;letter-spacing:-.02em;margin:0 0 8px}
+.nv-cookies-p{font-size:14px;line-height:1.55;color:#c3cad2;margin:0 0 18px}
+.nv-cookies-p a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--glow);text-underline-offset:3px}
+.nv-cookies-a{display:flex;gap:10px}
+.nv-cookies-a .btn{flex:1}
+@media (max-width:520px){.nv-cookies{left:12px;right:12px;width:auto;bottom:calc(12px + env(safe-area-inset-bottom))}}
+@media (prefers-reduced-motion:reduce){.nv-cookies{transition:none;transform:none}}
