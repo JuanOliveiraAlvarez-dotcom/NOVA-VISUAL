@@ -3,7 +3,7 @@
    La elección se guarda en este navegador (localStorage «nova-consent») durante 12 meses. */
 (function () {
   'use strict';
-  var GA_ID = 'G-XXXXXXXXXX'; // ID de medición de Google Analytics 4 (empieza por G-). Mientras sea este, no se mide nada.
+  var GA_ID = 'G-84LBHXBGZB'; // ID de medición de Google Analytics 4 de novavisual.es. Solo se carga si el visitante acepta.
   var KEY = 'nova-consent', VERSION = 1, MAX_AGE = 365 * 24 * 3600 * 1000;
   var enabled = /^G-[A-Z0-9]{6,12}$/.test(GA_ID) && GA_ID !== 'G-XXXXXXXXXX';
 
